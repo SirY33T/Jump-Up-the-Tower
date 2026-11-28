@@ -1,292 +1,147 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jump Up the Tower</title>
-<style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    min-height: 100vh;
-    display: grid;
-    place-items: center;
-    padding: 16px;
-    color: #fff;
-    font-family: system-ui, sans-serif;
-    background: linear-gradient(#172554, #312e81 55%, #581c87);
-  }
-  main { width: min(100%, 430px); text-align: center; }
-  h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 7vw, 2.4rem); }
-  p { margin: 5px 0 12px; }
-  canvas {
-    display: block;
-    width: 100%;
-    height: auto;
-    border: 4px solid #fff;
-    border-radius: 16px;
-    background: #bae6fd;
-    touch-action: none;
-  }
-  .controls {
-    display: flex;
-    justify-content: center;
-    gap: 12px;
-    margin-top: 10px;
-  }
-  button {
-    border: 0;
-    border-radius: 12px;
-    padding: 10px 16px;
-    color: #172554;
-    background: #fde047;
-    font: inherit;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .controls button { min-width: 86px; font-size: 1.2rem; }
-  #status { min-height: 1.5em; font-weight: 700; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jump Up the Tower!</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      color: white;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #080d28;
+    }
+    canvas { display: block; }
+    #hud {
+      position: fixed;
+      inset: 16px 16px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      text-shadow: 0 2px 5px #000;
+    }
+    #title { font-size: clamp(20px, 4vw, 32px); font-weight: 800; }
+    #help { margin-top: 6px; font-size: 14px; line-height: 1.5; }
+    #score { text-align: right; font-size: 18px; font-weight: 700; }
+    #message {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #05091dcc;
+    }
+    #panel {
+      width: min(90vw, 430px);
+      padding: 26px;
+      text-align: center;
+      border: 2px solid #b9eaff;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #242b66ee, #10152eee);
+      box-shadow: 0 12px 50px #0008;
+    }
+    #panel h1 { margin: 0 0 10px; }
+    #panel p { line-height: 1.5; }
+    button {
+      margin-top: 10px;
+      padding: 12px 24px;
+      border: 0;
+      border-radius: 12px;
+      color: #18113b;
+      background: #ffcf36;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:hover { background: #ffe477; }
+    .hidden { display: none !important; }
+  </style>
 </head>
 <body>
-<main>
-  <h1>🗼 Jump Up the Tower!</h1>
-  <p>Choose a character, then jump from platform to platform.</p>
-  <canvas id="game" width="400" height="650"></canvas>
-  <div class="controls">
-    <button id="left" aria-label="Move left">⬅️</button>
-    <button id="jump">JUMP</button>
-    <button id="right" aria-label="Move right">➡️</button>
+  <div id="hud">
+    <div>
+      <div id="title">🏰 Jump Up the Tower!</div>
+      <div id="help">Move: WASD or arrow keys · Jump: Space or Up</div>
+    </div>
+    <div id="score">Platforms: 0</div>
   </div>
-  <p id="status">Pick a character to begin.</p>
-</main>
 
-<script>
-const canvas = document.querySelector("#game");
-const ctx = canvas.getContext("2d");
-const statusText = document.querySelector("#status");
+  <div id="message">
+    <div id="panel">
+      <h1 id="messageTitle">Jump Up the Tower!</h1>
+      <p id="messageText">Climb the 3D tower and stay ahead of the rising lava!</p>
+      <button id="startButton">Start Game</button>
+    </div>
+  </div>
 
-const characters = [
-  { name: "Kid", emoji: "🧒" },
-  { name: "Robot", emoji: "🤖" },
-  { name: "Cat", emoji: "🐱" }
-];
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (() => {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x101735);
+      scene.fog = new THREE.Fog(0x101735, 24, 75);
 
-let player = null;
-let platforms = [];
-let cameraY = 0;
-let score = 0;
-let best = Number(localStorage.getItem("towerBest") || 0);
-let playing = false;
-let keys = { left: false, right: false };
-let selected = -1;
+      const camera = new THREE.PerspectiveCamera(
+        60, window.innerWidth / window.innerHeight, 0.1, 150
+      );
+      camera.position.set(9, 9, 13);
 
-function newGame(characterIndex) {
-  selected = characterIndex;
-  player = { x: 185, y: 540, vx: 0, vy: 0, size: 34 };
-  platforms = [{ x: 130, y: 600, w: 140, h: 16 }];
-  for (let i = 0; i < 10; i++) {
-    platforms.push({
-      x: Math.random() * 300,
-      y: 530 - i * 65,
-      w: 75 + Math.random() * 35,
-      h: 14
-    });
-  }
-  cameraY = 0;
-  score = 0;
-  keys = { left: false, right: false };
-  playing = true;
-  statusText.textContent = "Use ← → or A and D to move. Space or JUMP to bounce!";
-  player.vy = -10;
-}
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.body.appendChild(renderer.domElement);
 
-function jump() {
-  if (playing && player && player.onPlatform) {
-    player.vy = -11;
-    player.onPlatform = false;
-  }
-}
+      scene.add(new THREE.HemisphereLight(0xb8e7ff, 0x332244, 2));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+      sun.position.set(-8, 18, 10);
+      sun.castShadow = true;
+      scene.add(sun);
 
-function drawBackground() {
-  const sky = ctx.createLinearGradient(0, 0, 0, 650);
-  sky.addColorStop(0, "#7dd3fc");
-  sky.addColorStop(1, "#e0f2fe");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 400, 650);
+      const platformMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffcf36, roughness: 0.5
+      });
+      const sideMaterial = new THREE.MeshStandardMaterial({
+        color: 0x6945ca, roughness: 0.6
+      });
+      const lavaMaterial = new THREE.MeshStandardMaterial({
+        color: 0xff3c12,
+        emissive: 0xff2600,
+        emissiveIntensity: 1.2,
+        roughness: 0.35
+      });
 
-  // Tower walls
-  ctx.fillStyle = "#c084fc";
-  ctx.fillRect(35, 0, 30, 650);
-  ctx.fillRect(335, 0, 30, 650);
-  ctx.fillStyle = "#a855f7";
-  for (let y = 0; y < 650; y += 80) {
-    ctx.fillRect(35, y, 30, 8);
-    ctx.fillRect(335, y + 35, 30, 8);
-  }
-  // Windows
-  for (let y = 25; y < 650; y += 120) {
-    ctx.fillStyle = "#fef08a";
-    ctx.fillRect(78, y, 26, 34);
-    ctx.fillRect(296, y + 48, 26, 34);
-  }
-}
-
-function draw() {
-  drawBackground();
-
-  // Platforms
-  for (const p of platforms) {
-    const screenY = p.y - cameraY;
-    ctx.fillStyle = "#15803d";
-    ctx.fillRect(p.x, screenY, p.w, p.h);
-    ctx.fillStyle = "#4ade80";
-    ctx.fillRect(p.x, screenY, p.w, 5);
-  }
-
-  if (player) {
-    const screenY = player.y - cameraY;
-    ctx.font = "34px serif";
-    ctx.textAlign = "center";
-    ctx.fillText(characters[selected].emoji, player.x + 16, screenY + 30);
-  }
-
-  ctx.fillStyle = "#172554";
-  ctx.font = "bold 18px system-ui";
-  ctx.textAlign = "left";
-  ctx.fillText("Height: " + score, 12, 28);
-  ctx.textAlign = "right";
-  ctx.fillText("Best: " + best, 388, 28);
-
-  if (!playing) drawMenu();
-  requestAnimationFrame(draw);
-}
-
-function drawMenu() {
-  ctx.fillStyle = "rgba(15, 23, 42, .78)";
-  ctx.fillRect(30, 190, 340, 260);
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#fff";
-  ctx.font = "bold 24px system-ui";
-  ctx.fillText("Choose your jumper!", 200, 235);
-
-  characters.forEach((character, i) => {
-    const x = 105 + i * 95;
-    ctx.fillStyle = i === selected ? "#fde047" : "#fff";
-    ctx.beginPath();
-    ctx.arc(x, 315, 38, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = "34px serif";
-    ctx.fillText(character.emoji, x, 327);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 15px system-ui";
-    ctx.fillText(character.name, x, 380);
-  });
-
-  ctx.font = "16px system-ui";
-  ctx.fillText(selected < 0 ? "Click a character to start" : "Click a character to play again", 200, 420);
-}
-
-function update() {
-  if (!playing) return;
-
-  player.vx = keys.left ? -4.5 : keys.right ? 4.5 : 0;
-  player.x += player.vx;
-  if (player.x < 65) player.x = 300;
-  if (player.x > 335) player.x = 66;
-
-  const oldBottom = player.y + player.size;
-  player.vy += 0.38;
-  player.y += player.vy;
-  player.onPlatform = false;
-
-  if (player.vy > 0) {
-    for (const p of platforms) {
-      if (oldBottom <= p.y && player.y + player.size >= p.y &&
-          player.x + player.size > p.x && player.x < p.x + p.w) {
-        player.y = p.y - player.size;
-        player.vy = -10.5;
-        player.onPlatform = true;
-        break;
+      // Tower rails make the depth and height easier to see.
+      for (const x of [-4.5, 4.5]) {
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 70, 0.45), sideMaterial
+        );
+        rail.position.set(x, 24, 0);
+        rail.castShadow = true;
+        scene.add(rail);
       }
-    }
-  }
 
-  // Keep the player in view as they climb.
-  const playerScreenY = player.y - cameraY;
-  if (playerScreenY < 230) cameraY = player.y - 230;
+      const platforms = [];
+      function addPlatform(x, y, z, width = 2.4, depth = 2.1) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(width, 0.35, depth), platformMaterial
+        );
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        platforms.push({ mesh, width, depth, x, y, z });
+      }
 
-  score = Math.max(score, Math.floor(Math.max(0, -cameraY) / 10));
-  if (score > best) {
-    best = score;
-    localStorage.setItem("towerBest", best);
-  }
+      addPlatform(0, 0, 0, 4, 4);
+      for (let i = 1; i < 45; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const x = side * (1.5 + (i % 3) * 0.45);
+        const z = (i % 4 < 2 ? -1 : 1) * (i % 3) * 0.55;
+        addPlatform(x, i * 1.35, z);
+      }
 
-  // Add new platforms above the screen.
-  while (Math.min(...platforms.map(p => p.y)) - cameraY > -100) {
-    platforms.push({
-      x: 70 + Math.random() * 240,
-      y: Math.min(...platforms.map(p => p.y)) - (58 + Math.random() * 28),
-      w: 65 + Math.random() * 35,
-      h: 14
-    });
-  }
-
-  platforms = platforms.filter(p => p.y - cameraY < 690);
-
-  if (player.y - cameraY > 690) {
-    playing = false;
-    statusText.textContent = "Tower climb over! Click a character to try again.";
-  }
-}
-
-function loop() {
-  update();
-  requestAnimationFrame(loop);
-}
-
-canvas.addEventListener("click", event => {
-  if (playing) return;
-  const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) * canvas.width / rect.width;
-  const y = (event.clientY - rect.top) * canvas.height / rect.height;
-
-  if (y > 270 && y < 365) {
-    const index = Math.round((x - 105) / 95);
-    if (index >= 0 && index < characters.length) newGame(index);
-  }
-});
-
-document.addEventListener("keydown", event => {
-  if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-  if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") keys.left = true;
-  if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") keys.right = true;
-  if (event.key === " " || event.key.toLowerCase() === "w" || event.key === "ArrowUp") jump();
-});
-document.addEventListener("keyup", event => {
-  if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") keys.left = false;
-  if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") keys.right = false;
-});
-
-function holdButton(id, direction) {
-  const button = document.querySelector(id);
-  button.addEventListener("pointerdown", event => {
-    event.preventDefault();
-    if (direction === "jump") jump();
-    else keys[direction] = true;
-  });
-  for (const name of ["pointerup", "pointerleave", "pointercancel"]) {
-    button.addEventListener(name, () => {
-      if (direction !== "jump") keys[direction] = false;
-    });
-  }
-}
-holdButton("#left", "left");
-holdButton("#right", "right");
-holdButton("#jump", "jump");
-
-draw();
-loop();
-</script>
-</body>
-</html>
+      // Player: a colorful, clearly three-dimensional character.
