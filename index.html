@@ -63,7 +63,7 @@
   <div id="hud">
     <div>
       <div id="title">🏰 Jump Up the Tower!</div>
-      <div id="help">Move: WASD or arrow keys · Jump: Space or Up</div>
+      <div id="help">Move: WASD or arrow keys · Jump: Space</div>
     </div>
     <div id="score">Platforms: 0</div>
   </div>
@@ -76,72 +76,4 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script>
-    (() => {
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x101735);
-      scene.fog = new THREE.Fog(0x101735, 24, 75);
-
-      const camera = new THREE.PerspectiveCamera(
-        60, window.innerWidth / window.innerHeight, 0.1, 150
-      );
-      camera.position.set(9, 9, 13);
-
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      document.body.appendChild(renderer.domElement);
-
-      scene.add(new THREE.HemisphereLight(0xb8e7ff, 0x332244, 2));
-      const sun = new THREE.DirectionalLight(0xffffff, 2.4);
-      sun.position.set(-8, 18, 10);
-      sun.castShadow = true;
-      scene.add(sun);
-
-      const platformMaterial = new THREE.MeshStandardMaterial({
-        color: 0xffcf36, roughness: 0.5
-      });
-      const sideMaterial = new THREE.MeshStandardMaterial({
-        color: 0x6945ca, roughness: 0.6
-      });
-      const lavaMaterial = new THREE.MeshStandardMaterial({
-        color: 0xff3c12,
-        emissive: 0xff2600,
-        emissiveIntensity: 1.2,
-        roughness: 0.35
-      });
-
-      // Tower rails make the depth and height easier to see.
-      for (const x of [-4.5, 4.5]) {
-        const rail = new THREE.Mesh(
-          new THREE.BoxGeometry(0.45, 70, 0.45), sideMaterial
-        );
-        rail.position.set(x, 24, 0);
-        rail.castShadow = true;
-        scene.add(rail);
-      }
-
-      const platforms = [];
-      function addPlatform(x, y, z, width = 2.4, depth = 2.1) {
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(width, 0.35, depth), platformMaterial
-        );
-        mesh.position.set(x, y, z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        scene.add(mesh);
-        platforms.push({ mesh, width, depth, x, y, z });
-      }
-
-      addPlatform(0, 0, 0, 4, 4);
-      for (let i = 1; i < 45; i++) {
-        const side = i % 2 === 0 ? 1 : -1;
-        const x = side * (1.5 + (i % 3) * 0.45);
-        const z = (i % 4 < 2 ? -1 : 1) * (i % 3) * 0.55;
-        addPlatform(x, i * 1.35, z);
-      }
-
-      // Player: a colorful, clearly three-dimensional character.
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
