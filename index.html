@@ -72,9 +72,14 @@ const characters = [
   { name: "Cat", emoji: "🐱" }
 ];
 
-let player, platforms, cameraY, score, best, playing, keys;
+let player = null;
+let platforms = [];
+let cameraY = 0;
+let score = 0;
+let best = Number(localStorage.getItem("towerBest") || 0);
+let playing = false;
+let keys = { left: false, right: false };
 let selected = -1;
-best = Number(localStorage.getItem("towerBest") || 0);
 
 function newGame(characterIndex) {
   selected = characterIndex;
@@ -218,8 +223,7 @@ function update() {
   }
 
   // Add new platforms above the screen.
-  const highest = Math.min(...platforms.map(p => p.y));
-  while (highest - cameraY > -100) {
+  while (Math.min(...platforms.map(p => p.y)) - cameraY > -100) {
     platforms.push({
       x: 70 + Math.random() * 240,
       y: Math.min(...platforms.map(p => p.y)) - (58 + Math.random() * 28),
