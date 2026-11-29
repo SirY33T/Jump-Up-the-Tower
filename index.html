@@ -2,78 +2,340 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#101735">
   <title>Jump Up the Tower!</title>
   <style>
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      overflow: hidden;
-      color: white;
-      font-family: Arial, Helvetica, sans-serif;
-      background: #080d28;
-    }
-    canvas { display: block; }
-    #hud {
-      position: fixed;
-      inset: 16px 16px auto;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      pointer-events: none;
-      text-shadow: 0 2px 5px #000;
-    }
-    #title { font-size: clamp(20px, 4vw, 32px); font-weight: 800; }
-    #help { margin-top: 6px; font-size: 14px; line-height: 1.5; }
-    #score { text-align: right; font-size: 18px; font-weight: 700; }
-    #message {
-      position: fixed;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      background: #05091dcc;
-    }
-    #panel {
-      width: min(90vw, 430px);
-      padding: 26px;
-      text-align: center;
-      border: 2px solid #b9eaff;
-      border-radius: 20px;
-      background: linear-gradient(145deg, #242b66ee, #10152eee);
-      box-shadow: 0 12px 50px #0008;
-    }
-    #panel h1 { margin: 0 0 10px; }
-    #panel p { line-height: 1.5; }
-    button {
-      margin-top: 10px;
-      padding: 12px 24px;
-      border: 0;
-      border-radius: 12px;
-      color: #18113b;
-      background: #ffcf36;
-      font-size: 18px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    button:hover { background: #ffe477; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #101735; color: #fff; font-family: system-ui, Arial, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #hud { position: fixed; z-index: 2; inset: 12px 14px auto; display: flex; justify-content: space-between; gap: 12px; pointer-events: none; text-shadow: 0 2px 4px #000; }
+    #gameTitle { font-size: clamp(19px, 4vw, 30px); font-weight: 850; }
+    #instructions { margin-top: 4px; font-size: 13px; }
+    #progress { text-align: right; font-size: 15px; font-weight: 800; }
+    #controls { position: fixed; z-index: 3; inset: auto 12px 14px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; }
+    .pad { display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(2, 52px); gap: 5px; pointer-events: auto; }
+    .pad button, #jump { min-width: 54px; min-height: 50px; border: 2px solid #fff9; border-radius: 14px; color: #20174a; background: #ffe05e; font: 800 20px system-ui; touch-action: none; user-select: none; box-shadow: 0 3px 0 #a87516; }
+    #forward { grid-column: 2; grid-row: 1; }
+    #left { grid-column: 1; grid-row: 2; }
+    #back { grid-column: 2; grid-row: 2; }
+    #right { grid-column: 3; grid-row: 2; }
+    #jump { pointer-events: auto; min-width: 100px; min-height: 62px; font-size: 18px; }
+    button:active { transform: translateY(2px); box-shadow: 0 1px 0 #a87516; }
+    #overlay { position: fixed; z-index: 5; inset: 0; display: grid; place-items: center; padding: 18px; background: #070b20c9; }
+    #card { width: min(92vw, 440px); padding: 23px; border: 2px solid #a9e6ff; border-radius: 20px; text-align: center; background: linear-gradient(145deg,#293276,#111735); box-shadow: 0 15px 55px #0009; }
+    #card h1 { margin: 0 0 8px; font-size: 27px; }
+    #card p { line-height: 1.45; }
+    #choices { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+    #choices button, #startButton { padding: 11px 16px; border: 0; border-radius: 12px; color: #20174a; background: #ffe05e; font: 800 16px system-ui; cursor: pointer; }
+    #choices button.selected { outline: 3px solid #fff; background: #75e7ff; }
+    #status { min-height: 1.4em; font-weight: 700; }
+    #startButton { min-width: 170px; margin-top: 6px; font-size: 18px; }
     .hidden { display: none !important; }
+    @media (max-width: 430px) { #instructions { max-width: 220px; } .pad { grid-template-columns: repeat(3,48px); grid-template-rows: repeat(2,46px); } .pad button { min-width: 48px; min-height: 44px; } #jump { min-width: 88px; } }
   </style>
 </head>
 <body>
   <div id="hud">
-    <div>
-      <div id="title">🏰 Jump Up the Tower!</div>
-      <div id="help">Move: WASD or arrow keys · Jump: Space</div>
+    <div><div id="gameTitle">🏰 Jump Up the Tower!</div><div id="instructions">Move: arrows / WASD · Jump: Space</div></div>
+    <div id="progress">Checkpoint: Start</div>
+  </div>
+  <div id="controls" class="hidden" aria-label="Touch controls">
+    <div class="pad">
+      <button id="forward" aria-label="Move forward">⬆️</button>
+      <button id="left" aria-label="Move left">⬅️</button>
+      <button id="back" aria-label="Move back">⬇️</button>
+      <button id="right" aria-label="Move right">➡️</button>
     </div>
-    <div id="score">Platforms: 0</div>
+    <button id="jump" aria-label="Jump">JUMP</button>
+  </div>
+  <div id="overlay">
+    <section id="card" role="dialog" aria-modal="true" aria-labelledby="heading">
+      <h1 id="heading">Jump Up the Tower!</h1>
+      <p id="description">Choose a jumper, climb the 3D platforms, and stay ahead of the rising lava. Green platforms are checkpoints.</p>
+      <div id="choices" aria-label="Choose a character">
+        <button data-character="kid" class="selected">🧒 Kid</button>
+        <button data-character="robot">🤖 Robot</button>
+        <button data-character="cat">🐱 Cat</button>
+      </div>
+      <p id="status" aria-live="polite">Tap Start Game when you’re ready.</p>
+      <button id="startButton" type="button">Start Game</button>
+    </section>
   </div>
 
-  <div id="message">
-    <div id="panel">
-      <h1 id="messageTitle">Jump Up the Tower!</h1>
-      <p id="messageText">Climb the 3D tower and stay ahead of the rising lava!</p>
-      <button id="startButton">Start Game</button>
-    </div>
-  </div>
+  <script>
+  (() => {
+    const overlay = document.getElementById('overlay');
+    const status = document.getElementById('status');
+    const startButton = document.getElementById('startButton');
+    const controls = document.getElementById('controls');
+    const progress = document.getElementById('progress');
+    const choices = [...document.querySelectorAll('[data-character]')];
+    let selectedCharacter = 'kid';
+    let THREE = null;
+    let scene, camera, renderer, player, lava, platforms = [];
+    let active = false, loading = false, velocityY = 0, checkpointIndex = 0, highestLanded = 0;
+    let lavaStepTimer = 0, previousTime = 0;
+    const keys = Object.create(null);
+    const held = Object.create(null);
+    const GRAVITY = 19;
+    const JUMP_POWER = 9.2;
+    const PLATFORM_GAP = 1.55;
+    const LAVA_STEP_SECONDS = 2;
+    const LAVA_STEP_HEIGHT = 1.55;
+    const PLAYER_RADIUS = 0.38;
+    const checkpoints = [];
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+    // Attach the click handler immediately. A missing 3D library now gives a visible
+    // message instead of leaving a dead button.
+    choices.forEach(button => button.addEventListener('click', () => {
+      selectedCharacter = button.dataset.character;
+      choices.forEach(item => item.classList.toggle('selected', item === button));
+    }));
+    startButton.addEventListener('click', startGame);
+
+    function loadThree() {
+      if (window.THREE) return Promise.resolve(window.THREE);
+      if (window.__threeLoading) return window.__threeLoading;
+      window.__threeLoading = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+        script.onload = () => window.THREE ? resolve(window.THREE) : reject(new Error('Three.js loaded but was not available.'));
+        script.onerror = () => reject(new Error('Could not load the 3D library. Check the internet connection, then try again.'));
+        document.head.appendChild(script);
+      });
+      return window.__threeLoading;
+    }
+
+    async function startGame() {
+      if (loading) return;
+      loading = true;
+      startButton.disabled = true;
+      startButton.textContent = 'Loading 3D game…';
+      status.textContent = 'Starting the tower…';
+      try {
+        THREE = await loadThree();
+        if (!renderer) buildWorld();
+        resetRun();
+        overlay.classList.add('hidden');
+        controls.classList.remove('hidden');
+        active = true;
+      } catch (error) {
+        status.textContent = error.message + ' Press Start Game to retry.';
+        window.__threeLoading = null;
+      } finally {
+        loading = false;
+        startButton.disabled = false;
+        startButton.textContent = active ? 'Start Game' : (renderer ? 'Play Again' : 'Start Game');
+      }
+    }
+
+    function buildWorld() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x9bdcff);
+      scene.fog = new THREE.Fog(0x9bdcff, 28, 85);
+      camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 180);
+      camera.position.set(9, 8, 12);
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.body.insertBefore(renderer.domElement, document.body.firstChild);
+      scene.add(new THREE.HemisphereLight(0xdaf5ff, 0x543b69, 2.1));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+      sun.position.set(-8, 18, 12);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      scene.add(sun);
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x7b55d9, roughness: 0.65 });
+      [-5, 5].forEach(x => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 80, 11), wallMat);
+        wall.position.set(x, 31, 0);
+        wall.castShadow = true;
+        scene.add(wall);
+      });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(11, 0.7, 11), new THREE.MeshStandardMaterial({ color: 0x44306d }));
+      base.position.y = -0.5;
+      base.receiveShadow = true;
+      scene.add(base);
+
+      const normalMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.55 });
+      const checkpointMat = new THREE.MeshStandardMaterial({ color: 0x36e38b, emissive: 0x064d2b, emissiveIntensity: 0.7 });
+      platforms = [];
+      for (let i = 0; i < 32; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const x = i === 0 ? 0 : side * (1.5 + (i % 3) * 0.45);
+        const z = i === 0 ? 0 : ((i % 4) - 1.5) * 0.62;
+        const width = i === 0 ? 3.6 : 2.2;
+        const depth = i === 0 ? 3.6 : 2.1;
+        const material = i > 0 && i % 5 === 0 ? checkpointMat : normalMat;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, 0.38, depth), material);
+        mesh.position.set(x, i * PLATFORM_GAP, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        platforms.push({ x, y: i * PLATFORM_GAP, z, width, depth, mesh, checkpoint: i > 0 && i % 5 === 0 });
+      }
+
+      player = new THREE.Group();
+      createCharacter();
+      scene.add(player);
+      lava = new THREE.Mesh(
+        new THREE.BoxGeometry(100, 0.65, 100),
+        new THREE.MeshStandardMaterial({ color: 0xff3e13, emissive: 0xff2400, emissiveIntensity: 1.4, roughness: 0.3 })
+      );
+      lava.position.y = -2;
+      scene.add(lava);
+      previousTime = performance.now();
+      requestAnimationFrame(frame);
+    }
+
+    function createCharacter() {
+      const mat = new THREE.MeshStandardMaterial({ color: selectedCharacter === 'kid' ? 0x28c9ff : selectedCharacter === 'robot' ? 0xb9c5d8 : 0xff9cd6, roughness: 0.42 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x18203b, roughness: 0.35 });
+      const add = (geometry, material, x, y, z) => {
+        const part = new THREE.Mesh(geometry, material);
+        part.position.set(x, y, z);
+        part.castShadow = true;
+        player.add(part);
+      };
+      if (selectedCharacter === 'robot') {
+        add(new THREE.BoxGeometry(0.72, 0.82, 0.56), mat, 0, 0, 0);
+        add(new THREE.BoxGeometry(0.58, 0.5, 0.52), mat, 0, 0.66, 0);
+        add(new THREE.BoxGeometry(0.12, 0.12, 0.06), dark, -0.15, 0.69, 0.28);
+        add(new THREE.BoxGeometry(0.12, 0.12, 0.06), dark, 0.15, 0.69, 0.28);
+      } else {
+        add(new THREE.CylinderGeometry(0.35, 0.42, 0.78, 12), mat, 0, 0, 0);
+        add(new THREE.SphereGeometry(0.39, 16, 12), mat, 0, 0.63, 0);
+        add(new THREE.SphereGeometry(0.065, 10, 8), dark, -0.14, 0.67, 0.34);
+        add(new THREE.SphereGeometry(0.065, 10, 8), dark, 0.14, 0.67, 0.34);
+        if (selectedCharacter === 'cat') {
+          const earGeo = new THREE.ConeGeometry(0.16, 0.34, 4);
+          add(earGeo, mat, -0.24, 1.03, 0.02);
+          add(earGeo, mat, 0.24, 1.03, 0.02);
+        }
+      }
+      add(new THREE.BoxGeometry(0.18, 0.42, 0.2), mat, -0.2, -0.54, 0);
+      add(new THREE.BoxGeometry(0.18, 0.42, 0.2), mat, 0.2, -0.54, 0);
+      player.position.set(0, 0.58, 0);
+    }
+
+    function resetRun() {
+      if (!player) return;
+      player.clear();
+      createCharacter();
+      player.position.set(0, 0.58, 0);
+      velocityY = 0;
+      checkpointIndex = 0;
+      highestLanded = 0;
+      lavaStepTimer = 0;
+      lava.position.y = -2;
+      progress.textContent = 'Checkpoint: Start';
+      keys.left = keys.right = keys.forward = keys.back = false;
+    }
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (!renderer) return;
+      const dt = Math.min((now - previousTime) / 1000, 0.04);
+      previousTime = now;
+      if (active) update(dt);
+      const focusY = Math.max(2, player.position.y + 4);
+      camera.position.x += (player.position.x + 8 - camera.position.x) * 0.045;
+      camera.position.y += (focusY + 5 - camera.position.y) * 0.06;
+      camera.position.z += (player.position.z + 11 - camera.position.z) * 0.045;
+      camera.lookAt(player.position.x, focusY, player.position.z);
+      renderer.render(scene, camera);
+    }
+
+    function update(dt) {
+      const speed = 5.2;
+      const dx = (keys.right || held.right ? 1 : 0) - (keys.left || held.left ? 1 : 0);
+      const dz = (keys.back || held.back ? 1 : 0) - (keys.forward || held.forward ? 1 : 0);
+      const len = Math.hypot(dx, dz) || 1;
+      player.position.x = THREE.MathUtils.clamp(player.position.x + dx / len * speed * dt, -4.1, 4.1);
+      player.position.z = THREE.MathUtils.clamp(player.position.z + dz / len * speed * dt, -4.1, 4.1);
+
+      const oldY = player.position.y;
+      velocityY -= GRAVITY * dt;
+      player.position.y += velocityY * dt;
+      if (velocityY <= 0) {
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          const top = p.y + 0.19;
+          const onTop = Math.abs(player.position.x - p.x) < p.width / 2 + PLAYER_RADIUS && Math.abs(player.position.z - p.z) < p.depth / 2 + PLAYER_RADIUS;
+          if (onTop && oldY >= top && player.position.y <= top) {
+            player.position.y = top + 0.58;
+            velocityY = 0;
+            if (i > highestLanded) {
+              highestLanded = i;
+              if (p.checkpoint) {
+                checkpointIndex = i;
+                progress.textContent = 'Checkpoint: ' + (i / 5);
+              }
+            }
+            break;
+          }
+        }
+      }
+
+      lavaStepTimer += dt;
+      while (lavaStepTimer >= LAVA_STEP_SECONDS) {
+        lavaStepTimer -= LAVA_STEP_SECONDS;
+        lava.position.y += LAVA_STEP_HEIGHT;
+      }
+      if (player.position.y - 0.45 <= lava.position.y + 0.33) respawnAtCheckpoint();
+      if (player.position.y > platforms[platforms.length - 1].y + 2) endGame(true);
+      if (player.position.y < -10) respawnAtCheckpoint();
+    }
+
+    function respawnAtCheckpoint() {
+      const p = platforms[checkpointIndex];
+      player.position.set(p.x, p.y + 0.8, p.z);
+      velocityY = 0;
+      highestLanded = checkpointIndex;
+      lava.position.y = Math.min(lava.position.y, p.y - 2.2);
+    }
+
+    function endGame(won) {
+      active = false;
+      controls.classList.add('hidden');
+      document.getElementById('heading').textContent = won ? 'You reached the top!' : 'Nice climb!';
+      document.getElementById('description').textContent = won ? 'You beat the tower!' : 'Tap Play Again to climb from the start.';
+      status.textContent = 'Great job!';
+      startButton.textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    const keyMap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'forward', KeyW: 'forward', ArrowDown: 'back', KeyS: 'back' };
+    window.addEventListener('keydown', event => {
+      keys[event.code] = true;
+      const mapped = keyMap[event.code];
+      if (mapped) keys[mapped] = true;
+      if (event.code === 'Space') { event.preventDefault(); if (active && Math.abs(velocityY) < 0.05) velocityY = JUMP_POWER; }
+    });
+    window.addEventListener('keyup', event => { keys[event.code] = false; const mapped = keyMap[event.code]; if (mapped) keys[mapped] = false; });
+    window.addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); Object.keys(held).forEach(k => held[k] = false); });
+
+    Object.entries({ left: 'left', right: 'right', forward: 'forward', back: 'back' }).forEach(([id, direction]) => {
+      const button = document.getElementById(id);
+      const down = event => { event.preventDefault(); held[direction] = true; button.setPointerCapture?.(event.pointerId); };
+      const up = event => { event.preventDefault(); held[direction] = false; };
+      button.addEventListener('pointerdown', down);
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => button.addEventListener(type, up));
+    });
+    const jumpButton = document.getElementById('jump');
+    jumpButton.addEventListener('pointerdown', event => { event.preventDefault(); if (active && Math.abs(velocityY) < 0.05) velocityY = JUMP_POWER; });
+    window.addEventListener('resize', () => {
+      if (!renderer) return;
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+  })();
+  </script>
+</body>
+</html>
