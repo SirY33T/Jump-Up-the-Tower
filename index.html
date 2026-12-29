@@ -187,6 +187,40 @@ button {
   z-index: 6;
 }
 
+#victoryEffects {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  pointer-events: none;
+}
+
+#menu.victory .panel {
+  border-color: #ffd700;
+  box-shadow: 0 0 35px #ffd70088;
+}
+
+#menu.victory #title {
+  color: #ffe05e;
+}
+
+#victoryTrophy {
+  display: none;
+  font-size: 76px;
+}
+
+#menu.victory #victoryTrophy {
+  display: block;
+  animation: trophyBounce .65s ease-out;
+}
+
+@keyframes trophyBounce {
+  0% { transform: scale(.2); }
+  70% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
 @media (max-width: 600px) {
   #meter {
     right: 6px;
@@ -236,6 +270,8 @@ button {
 <div id="menu">
   <div class="panel">
 
+    <div id="victoryTrophy" aria-hidden="true">🏆</div>
+
     <h1 id="title">Jump Up the Tower!</h1>
 
     <p id="message">
@@ -272,6 +308,8 @@ button {
   <button id="jump">JUMP</button>
 </div>
 
+<canvas id="victoryEffects" aria-hidden="true"></canvas>
+
 <script>
 "use strict";
 
@@ -302,11 +340,11 @@ const MOVE_SPEED = 340;
 
 const MAX_LIVES = 3;
 
-// Lava is twice as fast as before.
+// Lava rises one platform every 1.25 seconds.
 
-const LAVA_STEP_SECONDS = 1;
+const LAVA_STEP_SECONDS = 1.25;
 
-// Jump responsiveness.
+// Responsive jumping.
 
 const JUMP_BUFFER_TIME = 0.15;
 const COYOTE_TIME = 0.10;
@@ -334,6 +372,9 @@ let lives = MAX_LIVES;
 let lastTime = 0;
 let jumpBuffer = 0;
 let coyoteTimer = COYOTE_TIME;
+
+let victoryFrame = 0;
+let victoryAudio;
 
 const keys = {
   left: false,
@@ -566,10 +607,335 @@ function updateHUD() {
 }
 
 // ========================================
+// VICTORY AUDIO
+// ========================================
+
+function prepareVictoryAudio() {
+
+  try {
+
+    const Audio =
+      window.AudioContext ||
+      window.webkitAudioContext;
+
+    if (!Audio) return;
+
+    victoryAudio =
+      victoryAudio || new Audio();
+
+    if (victoryAudio.state === "suspended") {
+
+      victoryAudio.resume().catch(() => {});
+
+    }
+
+  } catch (_) {}
+
+}
+
+function playVictorySound() {
+
+  try {
+
+    if (
+      !victoryAudio ||
+      victoryAudio.state !== "running"
+    ) return;
+
+    const notes = [
+      523.25,
+      659.25,
+      783.99,
+      1046.5,
+      783.99,
+      1046.5
+    ];
+
+    notes.forEach((frequency, i) => {
+
+      const time =
+        victoryAudio.currentTime + i * .14;
+
+      const oscillator =
+        victoryAudio.createOscillator();
+
+      const gain =
+        victoryAudio.createGain();
+
+      oscillator.type = "triangle";
+
+      oscillator.frequency.value =
+        frequency;
+
+      gain.gain.setValueAtTime(
+        .001, time
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        .12, time + .025
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        .001, time + .25
+      );
+
+      oscillator.connect(gain);
+
+      gain.connect(
+        victoryAudio.destination
+      );
+
+      oscillator.start(time);
+      oscillator.stop(time + .26);
+
+    });
+
+  } catch (_) {}
+
+}
+
+// ========================================
+// VICTORY CELEBRATION
+// ========================================
+
+function stopVictory() {
+
+  cancelAnimationFrame(victoryFrame);
+
+  menu.classList.remove("victory");
+
+  const effects =
+    document.getElementById("victoryEffects");
+
+  effects.getContext("2d").clearRect(
+    0,
+    0,
+    effects.width,
+    effects.height
+  );
+
+}
+
+function celebrateVictory() {
+
+  stopVictory();
+
+  menu.classList.add("victory");
+
+  const effects =
+    document.getElementById("victoryEffects");
+
+  const fx = effects.getContext("2d");
+
+  effects.width = innerWidth;
+  effects.height = innerHeight;
+
+  const colors = [
+    "#ffd700",
+    "#ff537d",
+    "#75e7ff",
+    "#39ed88",
+    "#ff9234",
+    "#bba0ff"
+  ];
+
+  const particles = [];
+
+  // Create colorful falling confetti.
+
+  for (let i = 0; i < 180; i++) {
+
+    particles.push({
+
+      x: Math.random() * effects.width,
+
+      y: -Math.random() * effects.height,
+
+      vx: (Math.random() - .5) * 3,
+
+      vy: 2 + Math.random() * 5,
+
+      color: colors[i % colors.length],
+
+      size: 4 + Math.random() * 7,
+
+      confetti: true
+
+    });
+
+  }
+
+  let start = performance.now();
+  let previous = start;
+  let burst = 0;
+
+  function animate(now) {
+
+    const elapsed = now - start;
+
+    const dt = Math.min(
+      (now - previous) / 16.67,
+      3
+    );
+
+    previous = now;
+
+    fx.clearRect(
+      0,
+      0,
+      effects.width,
+      effects.height
+    );
+
+    // Launch multiple fireworks.
+
+    if (
+      elapsed < 4200 &&
+      elapsed >= burst * 650
+    ) {
+
+      burst++;
+
+      const x =
+        effects.width *
+        (.15 + Math.random() * .7);
+
+      const y =
+        effects.height *
+        (.12 + Math.random() * .5);
+
+      for (let i = 0; i < 48; i++) {
+
+        const angle =
+          i * Math.PI * 2 / 48;
+
+        const speed =
+          2 + Math.random() * 5;
+
+        particles.push({
+
+          x: x,
+          y: y,
+
+          vx: Math.cos(angle) * speed,
+
+          vy: Math.sin(angle) * speed,
+
+          color:
+            colors[burst % colors.length],
+
+          size: 3,
+
+          life: 1,
+
+          confetti: false
+
+        });
+
+      }
+
+    }
+
+    // Animate fireworks and confetti.
+
+    for (const p of particles) {
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      if (!p.confetti) {
+
+        p.vy += .06 * dt;
+
+        p.life -= .013 * dt;
+
+        if (p.life <= 0) continue;
+
+      }
+
+      fx.globalAlpha = p.confetti
+        ? Math.min(
+            1,
+            Math.max(
+              0,
+              (6500 - elapsed) / 1000
+            )
+          )
+        : Math.max(0, p.life);
+
+      fx.fillStyle = p.color;
+
+      if (p.confetti) {
+
+        fx.save();
+
+        fx.translate(p.x, p.y);
+
+        fx.rotate(p.y * .025);
+
+        fx.fillRect(
+          0,
+          0,
+          p.size,
+          p.size * .6
+        );
+
+        fx.restore();
+
+      } else {
+
+        fx.beginPath();
+
+        fx.arc(
+          p.x,
+          p.y,
+          p.size,
+          0,
+          Math.PI * 2
+        );
+
+        fx.fill();
+
+      }
+
+    }
+
+    fx.globalAlpha = 1;
+
+    if (elapsed < 6500) {
+
+      victoryFrame =
+        requestAnimationFrame(animate);
+
+    } else {
+
+      fx.clearRect(
+        0,
+        0,
+        effects.width,
+        effects.height
+      );
+
+    }
+
+  }
+
+  victoryFrame =
+    requestAnimationFrame(animate);
+
+  playVictorySound();
+
+}
+
+// ========================================
 // START GAME
 // ========================================
 
 function startGame() {
+
+  stopVictory();
+
+  prepareVictoryAudio();
 
   checkpoint = 0;
   highestLevel = 0;
@@ -869,16 +1235,18 @@ function winGame() {
   menu.style.display = "flex";
 
   document.getElementById("title")
-    .textContent = "🏆 You Beat the Tower!";
+    .textContent = "YOU BEAT THE TOWER!";
 
   document.getElementById("message")
     .textContent =
-      "You reached all 32 levels with " +
+      "Congratulations! You reached all 32 levels with " +
       lives +
       " lives remaining!";
 
   document.getElementById("start")
     .textContent = "PLAY AGAIN";
+
+  celebrateVictory();
 
 }
 
@@ -1001,7 +1369,7 @@ function update(dt) {
 
   }
 
-  // DOUBLE-SPEED LAVA
+  // LAVA RISES EVERY 1.25 SECONDS
 
   lavaTimer += dt;
 
