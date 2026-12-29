@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Jump Up the Tower!</title>
+
 <style>
 * {
   box-sizing: border-box;
@@ -17,6 +18,7 @@ body {
   color: white;
   font-family: Arial, sans-serif;
   touch-action: none;
+  overscroll-behavior: none;
 }
 
 canvas {
@@ -47,25 +49,63 @@ canvas {
 #runClock {
   font-size: 22px;
   font-variant-numeric: tabular-nums;
-  color: #ffffff;
   margin-top: 8px;
+}
+
+#currentPlayer {
+  font-size: 13px;
+  margin-top: 6px;
+  color: #75e7ff;
+}
+
+#currentDifficulty {
+  font-size: 13px;
+  margin-top: 5px;
 }
 
 #records {
   position: fixed;
   right: 58px;
   top: 64px;
-  background: #101735dd;
-  padding: 8px;
-  border-radius: 8px;
+  background: #101735e8;
+  padding: 10px;
+  border: 1px solid #ffffff44;
+  border-radius: 10px;
   font-size: 13px;
   pointer-events: none;
-  text-align: left;
+  min-width: 140px;
 }
 
-#records div {
-  margin-top: 4px;
+#recordsTitle {
+  text-align: center;
+  color: #ffe05e;
+  font-weight: bold;
+}
+
+#recordsMode {
+  text-align: center;
+  margin: 5px 0 8px;
+  font-weight: bold;
+}
+
+.recordRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
   font-variant-numeric: tabular-nums;
+}
+
+.recordName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100px;
+  white-space: nowrap;
+}
+
+.recordTime {
+  white-space: nowrap;
 }
 
 #meter {
@@ -92,7 +132,10 @@ canvas {
   right: 0;
   height: 0%;
   background: linear-gradient(
-    to top, #c90000, #ff6600, #ffff00
+    to top,
+    #c90000,
+    #ff6600,
+    #ffff00
   );
   border-radius: 4px;
 }
@@ -153,15 +196,51 @@ canvas {
 }
 
 .panel {
-  width: 90%;
-  max-width: 440px;
-  padding: 25px;
+  width: 92%;
+  max-width: 460px;
+  padding: 22px;
   border: 3px solid #75e7ff;
   border-radius: 20px;
   background: #252d68;
   text-align: center;
-  max-height: 95dvh;
+  max-height: 94vh;
+  max-height: 94dvh;
   overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.panel h1 {
+  margin: 8px 0 14px;
+}
+
+.panel p {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.sectionLabel {
+  display: block;
+  font-size: 14px;
+  font-weight: bold;
+  color: #b5e8ff;
+  margin: 16px 0 7px;
+}
+
+#playerName {
+  width: 100%;
+  max-width: 280px;
+  padding: 12px;
+  border: 2px solid #75e7ff;
+  border-radius: 10px;
+  background: #101735;
+  color: white;
+  font-size: 18px;
+  font-weight: bold;
+  text-align: center;
+  outline: none;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 button {
@@ -169,33 +248,85 @@ button {
   color: #20174a;
   border: 0;
   border-radius: 12px;
-  padding: 14px 18px;
+  padding: 12px 15px;
   margin: 4px;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: bold;
   cursor: pointer;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.selected {
+.character.selected {
   background: #75e7ff;
   outline: 3px solid white;
 }
 
+#difficultySelection {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.difficulty {
+  flex: 1;
+  max-width: 125px;
+  opacity: .55;
+  margin: 3px;
+  padding: 12px 5px;
+}
+
+.difficulty.selected {
+  opacity: 1;
+  outline: 3px solid white;
+  transform: scale(1.04);
+}
+
+.difficulty small {
+  display: block;
+  font-size: 10px;
+  margin-top: 5px;
+}
+
+.difficulty[data-mode="easy"] {
+  background: #39ed88;
+  color: #063b21;
+}
+
+.difficulty[data-mode="medium"] {
+  background: #ffe05e;
+  color: #483300;
+}
+
+.difficulty[data-mode="hard"] {
+  background: #ff5364;
+  color: white;
+}
+
+#difficultyDescription {
+  color: #c7d9ff;
+  font-size: 12px;
+  margin-top: 10px;
+}
+
 #start {
-  margin-top: 20px;
+  margin-top: 16px;
   font-size: 22px;
+  padding: 15px 30px;
 }
 
 #controls {
   position: fixed;
   bottom: 15px;
+  bottom: max(15px, env(safe-area-inset-bottom));
   left: 12px;
   right: 12px;
   display: none;
   justify-content: space-between;
   pointer-events: none;
+  z-index: 5;
 }
 
 #controls button {
@@ -204,13 +335,18 @@ button {
   min-height: 60px;
 }
 
+#controls button:active {
+  background: #75e7ff;
+  transform: scale(.95);
+}
+
 #deathFlash {
   position: fixed;
   inset: 0;
   background: #ff0000;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s;
+  transition: opacity .25s;
   z-index: 6;
 }
 
@@ -249,10 +385,20 @@ button {
 #recordAnnouncement {
   display: none;
   color: #ffe05e;
-  font-size: 28px;
+  font-size: 27px;
   font-weight: bold;
   margin: 12px 0;
   text-shadow: 0 0 15px orange;
+  animation: recordGlow .8s infinite alternate;
+}
+
+@keyframes recordGlow {
+  from {
+    transform: scale(.96);
+  }
+  to {
+    transform: scale(1.04);
+  }
 }
 
 #finishTime {
@@ -264,10 +410,25 @@ button {
   margin: 12px 0;
 }
 
+#menuRecords {
+  background: #10173599;
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+#menuRecordsTitle {
+  color: #ffe05e;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
 #celebration {
   position: fixed;
   inset: 0;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   pointer-events: none;
   z-index: 100;
@@ -282,6 +443,8 @@ button {
 
   #hud {
     font-size: 12px;
+    left: 8px;
+    right: 8px;
   }
 
   #lives {
@@ -292,11 +455,20 @@ button {
     right: 36px;
     top: 58px;
     font-size: 10px;
-    padding: 5px;
+    padding: 6px;
+    min-width: 100px;
+  }
+
+  .recordName {
+    max-width: 65px;
+  }
+
+  .recordRow {
+    gap: 4px;
   }
 
   #runClock {
-    font-size: 16px;
+    font-size: 18px;
   }
 
   #victoryTrophy {
@@ -305,6 +477,19 @@ button {
 
   #finishTime {
     font-size: 28px;
+  }
+
+  .panel {
+    padding: 15px;
+  }
+
+  .panel h1 {
+    font-size: 24px;
+  }
+
+  #currentPlayer,
+  #currentDifficulty {
+    font-size: 11px;
   }
 }
 </style>
@@ -321,6 +506,8 @@ button {
     <div>🏰 Jump Up the Tower!</div>
     <div id="lives">❤️❤️❤️</div>
     <div id="runClock">00:00.00</div>
+    <div id="currentPlayer">Player: Guest</div>
+    <div id="currentDifficulty">MEDIUM MODE</div>
   </div>
 
   <div id="progress">
@@ -329,7 +516,8 @@ button {
 </div>
 
 <div id="records">
-  <strong>Top 3 Fastest Wins</strong>
+  <div id="recordsTitle">🏆 Top 3 Fastest Wins</div>
+  <div id="recordsMode">MEDIUM</div>
   <div id="recordRows"></div>
 </div>
 
@@ -361,8 +549,25 @@ button {
     <p id="message">
       Climb all 32 levels and escape the rising lava!
       You have three lives. Green platforms are checkpoints.
-      The lava starts when you first move or jump.
     </p>
+
+    <label class="sectionLabel" for="playerName">
+      ENTER PLAYER NAME
+    </label>
+
+    <input
+      id="playerName"
+      type="text"
+      maxlength="12"
+      placeholder="Name or initials"
+      autocomplete="off"
+      autocorrect="off"
+      spellcheck="false"
+    >
+
+    <div class="sectionLabel">
+      CHOOSE YOUR CHARACTER
+    </div>
 
     <div id="characterSelection">
 
@@ -380,8 +585,44 @@ button {
 
     </div>
 
-    <p>Move: A/D or Left/Right arrows</p>
-    <p>Jump: Space, W or Up arrow</p>
+    <div class="sectionLabel">
+      CHOOSE YOUR DIFFICULTY
+    </div>
+
+    <div id="difficultySelection">
+
+      <button class="difficulty" data-mode="easy">
+        EASY
+        <small>1.75 seconds</small>
+      </button>
+
+      <button class="difficulty selected" data-mode="medium">
+        MEDIUM
+        <small>1.25 seconds</small>
+      </button>
+
+      <button class="difficulty" data-mode="hard">
+        HARD
+        <small>0.75 seconds</small>
+      </button>
+
+    </div>
+
+    <div id="difficultyDescription">
+      Original lava speed. The classic challenge!
+    </div>
+
+    <div id="menuRecords">
+      <div id="menuRecordsTitle">
+        🏆 MEDIUM RECORDS
+      </div>
+      <div id="menuRecordRows"></div>
+    </div>
+
+    <p>
+      Move: A/D or Left/Right arrows<br>
+      Jump: Space, W or Up arrow
+    </p>
 
     <button id="start">START GAME</button>
 
@@ -422,7 +663,11 @@ const deathFlash = document.getElementById("deathFlash");
 const clock = document.getElementById("runClock");
 const trophy = document.getElementById("victoryTrophy");
 const finishTime = document.getElementById("finishTime");
-const recordAnnouncement = document.getElementById("recordAnnouncement");
+const recordAnnouncement =
+  document.getElementById("recordAnnouncement");
+
+const nameInput =
+  document.getElementById("playerName");
 
 const fx = document.getElementById("celebration");
 const fxCtx = fx.getContext("2d");
@@ -441,12 +686,46 @@ const MOVE_SPEED = 340;
 
 const MAX_LIVES = 3;
 
-// Lava rises one platform every 1.25 seconds.
+const JUMP_BUFFER_TIME = .15;
+const COYOTE_TIME = .10;
 
-const LAVA_STEP_SECONDS = 1.25;
+// ========================================
+// DIFFICULTY SETTINGS
+// ========================================
 
-const JUMP_BUFFER_TIME = 0.15;
-const COYOTE_TIME = 0.10;
+const DIFFICULTIES = {
+
+  easy: {
+    label: "EASY",
+    seconds: 1.75,
+    color: "#39ed88",
+    description:
+      "Slower lava. More time to plan your jumps!"
+  },
+
+  medium: {
+    label: "MEDIUM",
+    seconds: 1.25,
+    color: "#ffe05e",
+    description:
+      "Original lava speed. The classic challenge!"
+  },
+
+  hard: {
+    label: "HARD",
+    seconds: .75,
+    color: "#ff5364",
+    description:
+      "Fast lava. Keep moving and don't look back!"
+  }
+
+};
+
+let selectedDifficulty = "medium";
+let activeDifficulty = "medium";
+
+let LAVA_STEP_SECONDS =
+  DIFFICULTIES.medium.seconds;
 
 // ========================================
 // GAME VARIABLES
@@ -457,6 +736,8 @@ let scale = 1;
 let offsetX = 0;
 
 let character = "🧒";
+let playerName = "Guest";
+
 let playing = false;
 let cameraY = 0;
 
@@ -495,29 +776,159 @@ const player = {
 const platforms = [];
 
 // ========================================
-// SAVED TOP THREE RECORDS
+// LOCAL STORAGE AND PLAYER NAMES
 // ========================================
 
-let records = [];
+const RECORD_KEY =
+  "tower-named-records-v2";
 
-try {
+const OLD_RECORD_KEY =
+  "tower-fastest-v1";
 
-  const saved = JSON.parse(
-    localStorage.getItem("tower-fastest-v1") || "[]"
-  );
+const NAME_KEY =
+  "tower-last-player";
 
-  if (Array.isArray(saved)) {
+let records = {
+  easy: [],
+  medium: [],
+  hard: []
+};
 
-    records = saved
-      .filter(n => Number.isFinite(n) && n > 0)
-      .sort((a, b) => a - b)
-      .slice(0, 3);
+function cleanName(value) {
+
+  return String(value || "")
+    .trim()
+    .slice(0, 12) || "Guest";
+
+}
+
+function normalizeRecords(list) {
+
+  if (!Array.isArray(list)) return [];
+
+  return list
+    .map(entry => {
+
+      if (typeof entry === "number") {
+
+        return {
+          name: "Guest",
+          time: entry
+        };
+
+      }
+
+      if (!entry || typeof entry !== "object") {
+
+        return null;
+
+      }
+
+      return {
+        name: cleanName(entry.name),
+        time: entry.time
+      };
+
+    })
+    .filter(entry =>
+      entry &&
+      Number.isFinite(entry.time) &&
+      entry.time > 0
+    )
+    .sort((a, b) => a.time - b.time)
+    .slice(0, 3);
+
+}
+
+function saveRecords() {
+
+  try {
+
+    localStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify(records)
+    );
+
+  } catch (error) {
+
+    console.warn(
+      "Unable to save records",
+      error
+    );
 
   }
 
-} catch (error) {
-  records = [];
 }
+
+function loadRecords() {
+
+  try {
+
+    const stored =
+      localStorage.getItem(RECORD_KEY);
+
+    if (stored) {
+
+      const saved = JSON.parse(stored);
+
+      for (const mode of Object.keys(DIFFICULTIES)) {
+
+        records[mode] =
+          normalizeRecords(saved[mode]);
+
+      }
+
+    } else {
+
+      // Preserve existing records under Medium.
+
+      const previous = JSON.parse(
+        localStorage.getItem(OLD_RECORD_KEY) || "[]"
+      );
+
+      records.medium =
+        normalizeRecords(previous);
+
+      saveRecords();
+
+    }
+
+  } catch (error) {
+
+    console.warn(
+      "Unable to load saved records",
+      error
+    );
+
+  }
+
+  try {
+
+    nameInput.value =
+      localStorage.getItem(NAME_KEY) || "";
+
+  } catch (_) {}
+
+}
+
+loadRecords();
+
+nameInput.addEventListener("input", () => {
+
+  try {
+
+    localStorage.setItem(
+      NAME_KEY,
+      nameInput.value.slice(0, 12)
+    );
+
+  } catch (_) {}
+
+});
+
+// ========================================
+// TIMER FORMATTING
+// ========================================
 
 function formatTime(ms) {
 
@@ -525,9 +936,14 @@ function formatTime(ms) {
     Math.max(0, ms) / 10
   );
 
-  const minutes = Math.floor(total / 6000);
-  const seconds = Math.floor(total / 100) % 60;
-  const hundredths = total % 100;
+  const minutes =
+    Math.floor(total / 6000);
+
+  const seconds =
+    Math.floor(total / 100) % 60;
+
+  const hundredths =
+    total % 100;
 
   return (
     String(minutes).padStart(2, "0") +
@@ -539,41 +955,145 @@ function formatTime(ms) {
 
 }
 
-function showRecords() {
+// ========================================
+// LEADERBOARD DISPLAY
+// ========================================
 
-  const rows =
-    document.getElementById("recordRows");
+function renderRecordRows(container, mode) {
 
-  rows.replaceChildren();
+  container.replaceChildren();
 
   const medals = ["🥇", "🥈", "🥉"];
 
-  medals.forEach((medal, i) => {
+  medals.forEach((medal, index) => {
 
-    const row = document.createElement("div");
+    const entry = records[mode][index];
 
-    row.textContent =
+    const row =
+      document.createElement("div");
+
+    row.className = "recordRow";
+
+    const name =
+      document.createElement("span");
+
+    name.className = "recordName";
+
+    name.textContent =
       medal + " " +
-      (
-        records[i] === undefined
-          ? "--:--.--"
-          : formatTime(records[i])
-      );
+      (entry ? entry.name : "---");
 
-    if (i === 0) {
+    const time =
+      document.createElement("span");
+
+    time.className = "recordTime";
+
+    time.textContent =
+      entry
+        ? formatTime(entry.time)
+        : "--:--.--";
+
+    if (index === 0) {
+
       row.style.color = "#ffe05e";
+
     }
 
-    rows.appendChild(row);
+    row.appendChild(name);
+    row.appendChild(time);
+
+    container.appendChild(row);
 
   });
 
 }
 
-showRecords();
+function showRecords() {
+
+  const mode =
+    playing
+      ? activeDifficulty
+      : selectedDifficulty;
+
+  const settings = DIFFICULTIES[mode];
+
+  const recordsMode =
+    document.getElementById("recordsMode");
+
+  recordsMode.textContent =
+    settings.label;
+
+  recordsMode.style.color =
+    settings.color;
+
+  document.getElementById("menuRecordsTitle")
+    .textContent =
+      "🏆 " + settings.label + " RECORDS";
+
+  renderRecordRows(
+    document.getElementById("recordRows"),
+    mode
+  );
+
+  renderRecordRows(
+    document.getElementById("menuRecordRows"),
+    mode
+  );
+
+}
 
 // ========================================
-// START TIMER AND LAVA ON FIRST MOVEMENT
+// DIFFICULTY SELECTION
+// ========================================
+
+function selectDifficulty(mode) {
+
+  if (!DIFFICULTIES[mode] || playing) return;
+
+  selectedDifficulty = mode;
+
+  document.querySelectorAll(".difficulty")
+    .forEach(button => {
+
+      button.classList.toggle(
+        "selected",
+        button.dataset.mode === mode
+      );
+
+    });
+
+  document.getElementById("difficultyDescription")
+    .textContent =
+      DIFFICULTIES[mode].description;
+
+  const label =
+    document.getElementById("currentDifficulty");
+
+  label.textContent =
+    DIFFICULTIES[mode].label + " MODE";
+
+  label.style.color =
+    DIFFICULTIES[mode].color;
+
+  showRecords();
+
+}
+
+document.querySelectorAll(".difficulty")
+  .forEach(button => {
+
+    button.addEventListener("click", () => {
+
+      selectDifficulty(button.dataset.mode);
+
+    });
+
+  });
+
+selectDifficulty("medium");
+
+// ========================================
+// START TIMER AND LAVA
 // ========================================
 
 function beginRun() {
@@ -597,7 +1117,8 @@ function updateClock() {
         ? performance.now() - runStart
         : runFinish;
 
-  clock.textContent = formatTime(elapsed);
+  clock.textContent =
+    formatTime(elapsed);
 
 }
 
@@ -628,8 +1149,11 @@ function resize() {
     2
   );
 
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
+  canvas.width =
+    Math.round(width * dpr);
+
+  canvas.height =
+    Math.round(height * dpr);
 
   scale = Math.min(
     width / WORLD_WIDTH,
@@ -721,9 +1245,11 @@ function buildMeter() {
 
     if (!platforms[i].checkpoint) continue;
 
-    const marker = document.createElement("div");
+    const marker =
+      document.createElement("div");
 
-    marker.className = "checkpointMarker";
+    marker.className =
+      "checkpointMarker";
 
     marker.style.bottom =
       meterPosition(platforms[i].y) + "%";
@@ -744,7 +1270,8 @@ function updateMeter() {
   playerMarker.style.bottom =
     meterPosition(playerFeet) + "%";
 
-  playerMarker.textContent = character;
+  playerMarker.textContent =
+    character;
 
   lavaMeter.style.height =
     meterPosition(lavaY) + "%";
@@ -757,8 +1284,11 @@ function updateMeter() {
 
   if (playing && runStart === null) {
 
-    lavaDistance.textContent = "Lava waiting...";
-    lavaDistance.style.color = "#39ed88";
+    lavaDistance.textContent =
+      "Lava waiting...";
+
+    lavaDistance.style.color =
+      "#39ed88";
 
   } else {
 
@@ -818,6 +1348,24 @@ function updateHUD() {
     "❤️".repeat(lives) +
     "🖤".repeat(MAX_LIVES - lives);
 
+  document.getElementById("currentPlayer")
+    .textContent =
+      "Player: " + playerName;
+
+  const mode =
+    playing
+      ? activeDifficulty
+      : selectedDifficulty;
+
+  const difficultyLabel =
+    document.getElementById("currentDifficulty");
+
+  difficultyLabel.textContent =
+    DIFFICULTIES[mode].label + " MODE";
+
+  difficultyLabel.style.color =
+    DIFFICULTIES[mode].color;
+
 }
 
 // ========================================
@@ -840,7 +1388,7 @@ function prepareAudio() {
 
     }
 
-    if (audio.state === "suspended") {
+    if (audio.state !== "running") {
 
       audio.resume().catch(() => {});
 
@@ -848,7 +1396,10 @@ function prepareAudio() {
 
   } catch (error) {
 
-    console.warn("Audio unavailable", error);
+    console.warn(
+      "Audio unavailable",
+      error
+    );
 
   }
 
@@ -877,7 +1428,8 @@ function playVictorySound() {
         [523.25, 1.25, .65]
       ];
 
-      const start = audio.currentTime + .03;
+      const start =
+        audio.currentTime + .03;
 
       notes.forEach(note => {
 
@@ -887,12 +1439,17 @@ function playVictorySound() {
         const gain =
           audio.createGain();
 
-        const time = start + note[1];
-        const duration = note[2];
+        const time =
+          start + note[1];
 
-        oscillator.type = "triangle";
+        const duration =
+          note[2];
 
-        oscillator.frequency.value = note[0];
+        oscillator.type =
+          "triangle";
+
+        oscillator.frequency.value =
+          note[0];
 
         gain.gain.setValueAtTime(
           .0001,
@@ -910,6 +1467,7 @@ function playVictorySound() {
         );
 
         oscillator.connect(gain);
+
         gain.connect(audio.destination);
 
         oscillator.start(time);
@@ -922,7 +1480,10 @@ function playVictorySound() {
 
     } catch (error) {
 
-      console.warn("Victory audio failed", error);
+      console.warn(
+        "Victory audio failed",
+        error
+      );
 
     }
 
@@ -963,7 +1524,8 @@ function stopCelebration() {
 
   finishTime.style.display = "none";
 
-  recordAnnouncement.style.display = "none";
+  recordAnnouncement.style.display =
+    "none";
 
   menu.classList.remove("victory");
 
@@ -981,8 +1543,8 @@ function celebrate() {
 
   fx.style.display = "block";
 
-  fx.width = window.innerWidth;
-  fx.height = window.innerHeight;
+  fx.width = fx.clientWidth;
+  fx.height = fx.clientHeight;
 
   const id = ++celebrationId;
 
@@ -1003,8 +1565,6 @@ function celebrate() {
     "#ffffff"
   ];
 
-  // Initial confetti burst.
-
   for (let i = 0; i < 220; i++) {
 
     particles.push({
@@ -1023,7 +1583,8 @@ function celebrate() {
 
       size: 5 + Math.random() * 7,
 
-      rotation: Math.random() * Math.PI * 2,
+      rotation:
+        Math.random() * Math.PI * 2,
 
       confetti: true
 
@@ -1042,7 +1603,11 @@ function celebrate() {
       (.12 + Math.random() * .55);
 
     const color =
-      colors[Math.floor(Math.random() * colors.length)];
+      colors[
+        Math.floor(
+          Math.random() * colors.length
+        )
+      ];
 
     for (let i = 0; i < 75; i++) {
 
@@ -1075,9 +1640,6 @@ function celebrate() {
 
   }
 
-  // Separate animation loop.
-  // Continues even after gameplay has stopped.
-
   function animate(now) {
 
     if (id !== celebrationId) return;
@@ -1091,8 +1653,8 @@ function celebrate() {
 
     last = now;
 
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = fx.clientWidth;
+    const h = fx.clientHeight;
 
     if (fx.width !== w || fx.height !== h) {
 
@@ -1117,6 +1679,7 @@ function celebrate() {
         particles.push({
 
           x: Math.random() * w,
+
           y: -10,
 
           vx: (Math.random() - .5) * 100,
@@ -1166,7 +1729,8 @@ function celebrate() {
       fxCtx.globalAlpha =
         Math.min(1, p.life);
 
-      fxCtx.fillStyle = p.color;
+      fxCtx.fillStyle =
+        p.color;
 
       if (p.confetti) {
 
@@ -1226,6 +1790,8 @@ function celebrate() {
 
   }
 
+  firework();
+
   requestAnimationFrame(animate);
 
   playVictorySound();
@@ -1241,6 +1807,27 @@ function startGame() {
   stopCelebration();
 
   prepareAudio();
+
+  playerName =
+    cleanName(nameInput.value);
+
+  nameInput.value =
+    playerName;
+
+  try {
+
+    localStorage.setItem(
+      NAME_KEY,
+      playerName
+    );
+
+  } catch (_) {}
+
+  activeDifficulty =
+    selectedDifficulty;
+
+  LAVA_STEP_SECONDS =
+    DIFFICULTIES[activeDifficulty].seconds;
 
   checkpoint = 0;
   highestLevel = 0;
@@ -1269,6 +1856,7 @@ function startGame() {
   updateCamera();
 
   menu.style.display = "none";
+
   controls.style.display = "flex";
 
   playing = true;
@@ -1278,11 +1866,24 @@ function startGame() {
   updateHUD();
   updateMeter();
   updateClock();
+  showRecords();
 
 }
 
 document.getElementById("start")
   .addEventListener("click", startGame);
+
+nameInput.addEventListener("keydown", e => {
+
+  if (e.key === "Enter") {
+
+    e.preventDefault();
+
+    startGame();
+
+  }
+
+});
 
 // ========================================
 // RESPONSIVE JUMPING
@@ -1291,9 +1892,11 @@ document.getElementById("start")
 function performJump() {
 
   player.vy = -JUMP_POWER;
+
   player.grounded = false;
 
   jumpBuffer = 0;
+
   coyoteTimer = 0;
 
 }
@@ -1323,6 +1926,8 @@ function jump() {
 
 window.addEventListener("keydown", e => {
 
+  if (!playing) return;
+
   if ([
     "ArrowLeft",
     "ArrowRight",
@@ -1336,8 +1941,6 @@ window.addEventListener("keydown", e => {
     e.preventDefault();
 
   }
-
-  if (!playing) return;
 
   if (
     e.code === "ArrowLeft" ||
@@ -1422,7 +2025,11 @@ function bindControl(id, direction) {
 
     beginRun();
 
-    button.setPointerCapture(e.pointerId);
+    try {
+
+      button.setPointerCapture(e.pointerId);
+
+    } catch (_) {}
 
   });
 
@@ -1454,6 +2061,16 @@ document.getElementById("jump")
 
   });
 
+document.addEventListener("contextmenu", e => {
+
+  if (playing) {
+
+    e.preventDefault();
+
+  }
+
+});
+
 // ========================================
 // LOSE A LIFE
 // ========================================
@@ -1467,7 +2084,7 @@ function loseLife() {
 
   updateHUD();
 
-  deathFlash.style.opacity = "0.45";
+  deathFlash.style.opacity = ".45";
 
   setTimeout(() => {
 
@@ -1502,19 +2119,19 @@ function respawn() {
     p.y - player.h;
 
   player.vy = 0;
+
   player.grounded = true;
 
   jumpBuffer = 0;
+
   coyoteTimer = COYOTE_TIME;
 
   lavaY = p.y + 220;
+
   lavaTimer = 0;
 
   keys.left = false;
   keys.right = false;
-
-  // The stopwatch continues running.
-  // It does not reset after losing a life.
 
   updateCamera();
   updateHUD();
@@ -1536,16 +2153,21 @@ function gameOver() {
   playing = false;
 
   controls.style.display = "none";
+
   menu.style.display = "flex";
 
   document.getElementById("title")
-    .textContent = "🔥 GAME OVER 🔥";
+    .textContent =
+      "🔥 GAME OVER 🔥";
 
   document.getElementById("message")
     .textContent =
-      "You ran out of lives! You reached level " +
+      playerName +
+      ", you reached level " +
       (highestLevel + 1) +
-      " of 32. Try again!";
+      " of 32 in " +
+      DIFFICULTIES[activeDifficulty].label +
+      " mode. Try again!";
 
   document.getElementById("start")
     .textContent = "TRY AGAIN";
@@ -1553,14 +2175,16 @@ function gameOver() {
   finishTime.textContent =
     formatTime(runFinish);
 
-  finishTime.style.display = "block";
+  finishTime.style.display =
+    "block";
 
   updateClock();
+  showRecords();
 
 }
 
 // ========================================
-// WIN GAME AND SAVE RECORD
+// WIN GAME AND SAVE NAMED RECORD
 // ========================================
 
 function winGame() {
@@ -1574,65 +2198,80 @@ function winGame() {
 
   playing = false;
 
+  const mode =
+    activeDifficulty;
+
+  const previousRecords =
+    records[mode];
+
   const newBest =
-    records.length === 0 ||
-    runFinish < records[0];
+    runFinish > 0 &&
+    (
+      previousRecords.length === 0 ||
+      runFinish < previousRecords[0].time
+    );
 
   if (runFinish > 0) {
 
-    records = [
-      ...records,
-      runFinish
+    records[mode] = [
+
+      ...previousRecords,
+
+      {
+        name: playerName,
+        time: runFinish
+      }
+
     ]
-      .sort((a, b) => a - b)
+      .sort((a, b) => a.time - b.time)
       .slice(0, 3);
 
-    try {
-
-      localStorage.setItem(
-        "tower-fastest-v1",
-        JSON.stringify(records)
-      );
-
-    } catch (error) {
-
-      console.warn(
-        "Unable to save local records",
-        error
-      );
-
-    }
+    saveRecords();
 
   }
+
+  selectedDifficulty =
+    activeDifficulty;
 
   showRecords();
 
   updateClock();
 
   controls.style.display = "none";
+
   menu.style.display = "flex";
 
   document.getElementById("title")
-    .textContent = "YOU BEAT THE TOWER!";
+    .textContent =
+      "YOU BEAT THE TOWER!";
 
   document.getElementById("message")
     .textContent =
-      "Congratulations! You reached all 32 levels with " +
+      "Congratulations, " +
+      playerName +
+      "! You completed all 32 levels in " +
+      DIFFICULTIES[mode].label +
+      " mode with " +
       lives +
       " lives remaining!";
 
   finishTime.textContent =
     formatTime(runFinish);
 
-  finishTime.style.display = "block";
+  finishTime.style.display =
+    "block";
+
+  recordAnnouncement.textContent =
+    "👑 NEW " +
+    DIFFICULTIES[mode].label +
+    " RECORD!";
 
   recordAnnouncement.style.display =
     newBest ? "block" : "none";
 
   document.getElementById("start")
-    .textContent = "PLAY AGAIN";
-
-  // Launch the independent victory celebration.
+    .textContent =
+      "PLAY AGAIN";
 
   celebrate();
 
@@ -1706,17 +2345,20 @@ function update(dt) {
         player.x < p.x + p.w;
 
       const landed =
-        oldBottom <= p.y + 0.01 &&
+        oldBottom <= p.y + .01 &&
         player.y + player.h >= p.y;
 
       if (overlap && landed) {
 
-        player.y = p.y - player.h;
+        player.y =
+          p.y - player.h;
 
         player.vy = 0;
+
         player.grounded = true;
 
-        coyoteTimer = COYOTE_TIME;
+        coyoteTimer =
+          COYOTE_TIME;
 
         highestLevel =
           Math.max(highestLevel, i);
@@ -1731,8 +2373,6 @@ function update(dt) {
         }
 
         updateHUD();
-
-        // Reaching platform 32 triggers victory.
 
         if (i === PLATFORM_COUNT - 1) {
 
@@ -1756,7 +2396,8 @@ function update(dt) {
 
   }
 
-  // LAVA WAITS UNTIL FIRST MOVEMENT
+  // LAVA WAITS UNTIL FIRST MOVEMENT.
+  // SPEED DEPENDS ON SELECTED DIFFICULTY.
 
   if (runStart !== null) {
 
@@ -1798,17 +2439,28 @@ function update(dt) {
 
 function drawBackground() {
 
-  const sky = ctx.createLinearGradient(
-    0, 0, 0, viewHeight
+  const sky =
+    ctx.createLinearGradient(
+      0, 0, 0, viewHeight
+    );
+
+  sky.addColorStop(
+    0,
+    "#478bd9"
   );
 
-  sky.addColorStop(0, "#478bd9");
-  sky.addColorStop(1, "#b5e8ff");
+  sky.addColorStop(
+    1,
+    "#b5e8ff"
+  );
 
   ctx.fillStyle = sky;
 
   ctx.fillRect(
-    0, 0, WORLD_WIDTH, viewHeight
+    0,
+    0,
+    WORLD_WIDTH,
+    viewHeight
   );
 
   const firstLine =
@@ -1820,9 +2472,11 @@ function drawBackground() {
     worldY += 100
   ) {
 
-    const screenY = worldY - cameraY;
+    const screenY =
+      worldY - cameraY;
 
-    ctx.fillStyle = "#ffffff30";
+    ctx.fillStyle =
+      "#ffffff30";
 
     ctx.fillRect(
       12,
@@ -1831,11 +2485,14 @@ function drawBackground() {
       2
     );
 
-    ctx.fillStyle = "#254f80";
+    ctx.fillStyle =
+      "#254f80";
 
-    ctx.font = "bold 12px Arial";
+    ctx.font =
+      "bold 12px Arial";
 
-    ctx.textAlign = "center";
+    ctx.textAlign =
+      "center";
 
     ctx.fillText(
       Math.round(-worldY / 100),
@@ -1863,14 +2520,29 @@ function drawLava() {
 
   const lavaGradient =
     ctx.createLinearGradient(
-      0, top, 0, top + 180
+      0,
+      top,
+      0,
+      top + 180
     );
 
-  lavaGradient.addColorStop(0, "#ffff00");
-  lavaGradient.addColorStop(0.15, "#ff8500");
-  lavaGradient.addColorStop(1, "#e52500");
+  lavaGradient.addColorStop(
+    0,
+    "#ffff00"
+  );
 
-  ctx.fillStyle = lavaGradient;
+  lavaGradient.addColorStop(
+    .15,
+    "#ff8500"
+  );
+
+  lavaGradient.addColorStop(
+    1,
+    "#e52500"
+  );
+
+  ctx.fillStyle =
+    lavaGradient;
 
   ctx.fillRect(
     0,
@@ -1879,15 +2551,24 @@ function drawLava() {
     viewHeight - top
   );
 
-  ctx.fillStyle = "#ffdf00";
+  ctx.fillStyle =
+    "#ffdf00";
 
   ctx.fillRect(
-    0, top, WORLD_WIDTH, 5
+    0,
+    top,
+    WORLD_WIDTH,
+    5
   );
 
-  ctx.font = "bold 18px Arial";
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
+  ctx.font =
+    "bold 18px Arial";
+
+  ctx.fillStyle =
+    "#ffffff";
+
+  ctx.textAlign =
+    "center";
 
   ctx.fillText(
     "🔥 LAVA 🔥",
@@ -1903,10 +2584,14 @@ function drawLava() {
 
 function drawWalls() {
 
-  ctx.fillStyle = "#6543a5";
+  ctx.fillStyle =
+    "#6543a5";
 
   ctx.fillRect(
-    0, 0, 12, viewHeight
+    0,
+    0,
+    12,
+    viewHeight
   );
 
   ctx.fillRect(
@@ -1925,12 +2610,17 @@ function drawWalls() {
     worldY += 40
   ) {
 
-    const screenY = worldY - cameraY;
+    const screenY =
+      worldY - cameraY;
 
-    ctx.fillStyle = "#bba0ff";
+    ctx.fillStyle =
+      "#bba0ff";
 
     ctx.fillRect(
-      0, screenY, 12, 3
+      0,
+      screenY,
+      12,
+      3
     );
 
     ctx.fillRect(
@@ -1994,7 +2684,8 @@ function drawPlatforms() {
       p.h
     );
 
-    ctx.fillStyle = "#ffffff88";
+    ctx.fillStyle =
+      "#ffffff88";
 
     ctx.fillRect(
       p.x,
@@ -2003,11 +2694,14 @@ function drawPlatforms() {
       4
     );
 
-    ctx.fillStyle = "#17233c";
+    ctx.fillStyle =
+      "#17233c";
 
-    ctx.font = "bold 12px Arial";
+    ctx.font =
+      "bold 12px Arial";
 
-    ctx.textAlign = "center";
+    ctx.textAlign =
+      "center";
 
     ctx.fillText(
       p.checkpoint
@@ -2032,10 +2726,14 @@ function drawPlayer() {
     player.h -
     cameraY;
 
-  ctx.font = "40px Arial";
+  ctx.font =
+    "40px Arial";
 
-  ctx.textAlign = "center";
-  ctx.textBaseline = "bottom";
+  ctx.textAlign =
+    "center";
+
+  ctx.textBaseline =
+    "bottom";
 
   ctx.fillText(
     character,
@@ -2043,7 +2741,8 @@ function drawPlayer() {
     screenY
   );
 
-  ctx.textBaseline = "alphabetic";
+  ctx.textBaseline =
+    "alphabetic";
 
 }
 
@@ -2056,10 +2755,16 @@ function draw() {
   ctx.save();
 
   ctx.setTransform(
-    1, 0, 0, 1, 0, 0
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
   );
 
-  ctx.fillStyle = "#101735";
+  ctx.fillStyle =
+    "#101735";
 
   ctx.fillRect(
     0,
@@ -2071,9 +2776,13 @@ function draw() {
   ctx.restore();
 
   drawBackground();
+
   drawWalls();
+
   drawPlatforms();
+
   drawLava();
+
   drawPlayer();
 
 }
@@ -2087,7 +2796,7 @@ function frame(time) {
   const dt = lastTime
     ? Math.min(
         (time - lastTime) / 1000,
-        0.033
+        .033
       )
     : 0;
 
@@ -2107,10 +2816,19 @@ function frame(time) {
 
 }
 
+// ========================================
+// INITIALIZE GAME
+// ========================================
+
 updateCamera();
+
 updateHUD();
+
 updateMeter();
+
 updateClock();
+
+showRecords();
 
 requestAnimationFrame(frame);
 
