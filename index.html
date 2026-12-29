@@ -7,9 +7,7 @@
 <title>Jump Up the Tower!</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -39,12 +37,83 @@ canvas {
   text-shadow: 2px 2px 4px black;
 }
 
-#diagnostic {
+#lives {
+  font-size: 26px;
+  margin-top: 8px;
+  letter-spacing: 3px;
+}
+
+#meter {
   position: fixed;
-  top: 45px;
-  left: 15px;
-  font-size: 13px;
+  right: 14px;
+  top: 18%;
+  bottom: 20%;
+  width: 34px;
+  background: #101735cc;
+  border: 2px solid white;
+  border-radius: 8px;
   pointer-events: none;
+}
+
+#meterTrack {
+  position: absolute;
+  inset: 15px 3px;
+}
+
+#lavaMeter {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 0%;
+  background: linear-gradient(
+    to top, #c90000, #ff6600, #ffff00
+  );
+  border-radius: 4px;
+}
+
+#playerMarker {
+  position: absolute;
+  left: 50%;
+  bottom: 0%;
+  transform: translate(-50%, 50%);
+  font-size: 24px;
+  z-index: 4;
+}
+
+.checkpointMarker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #39ed88;
+  z-index: 2;
+}
+
+#meterTop {
+  position: absolute;
+  top: -25px;
+  width: 100%;
+  text-align: center;
+  font-size: 20px;
+}
+
+#meterBottom {
+  position: absolute;
+  bottom: -27px;
+  width: 100%;
+  text-align: center;
+  font-size: 20px;
+}
+
+#lavaDistance {
+  position: absolute;
+  right: 0;
+  bottom: -65px;
+  width: 100px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: bold;
   text-shadow: 1px 1px 3px black;
 }
 
@@ -107,6 +176,31 @@ button {
   min-width: 65px;
   min-height: 60px;
 }
+
+#deathFlash {
+  position: fixed;
+  inset: 0;
+  background: #ff0000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+  z-index: 6;
+}
+
+@media (max-width: 600px) {
+  #meter {
+    right: 6px;
+    width: 25px;
+  }
+
+  #hud {
+    font-size: 12px;
+  }
+
+  #lives {
+    font-size: 22px;
+  }
+}
 </style>
 </head>
 
@@ -114,13 +208,29 @@ button {
 
 <canvas id="game"></canvas>
 
+<div id="deathFlash"></div>
+
 <div id="hud">
-  <div>🏰 Jump Up the Tower!</div>
-  <div id="progress">Level: 1 / 32</div>
+  <div>
+    <div>🏰 Jump Up the Tower!</div>
+    <div id="lives">❤️❤️❤️</div>
+  </div>
+
+  <div id="progress">
+    Level: 1 / 32
+  </div>
 </div>
 
-<div id="diagnostic">
-  Camera Test Mode
+<div id="meter">
+  <div id="meterTop">🏆</div>
+
+  <div id="meterTrack">
+    <div id="lavaMeter"></div>
+    <div id="playerMarker">🧒</div>
+  </div>
+
+  <div id="meterBottom">🔥</div>
+  <div id="lavaDistance"></div>
 </div>
 
 <div id="menu">
@@ -129,8 +239,8 @@ button {
     <h1 id="title">Jump Up the Tower!</h1>
 
     <p id="message">
-      Camera Test Version<br>
-      Lava damage temporarily disabled.
+      Climb all 32 levels and escape the rising lava!
+      You have three lives. Green platforms are checkpoints.
     </p>
 
     <button class="character selected" data-icon="🧒">
@@ -167,12 +277,20 @@ button {
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
+
 const menu = document.getElementById("menu");
 const controls = document.getElementById("controls");
 const progress = document.getElementById("progress");
-const diagnostic = document.getElementById("diagnostic");
+const livesDisplay = document.getElementById("lives");
+const lavaMeter = document.getElementById("lavaMeter");
+const playerMarker = document.getElementById("playerMarker");
+const meterTrack = document.getElementById("meterTrack");
+const lavaDistance = document.getElementById("lavaDistance");
+const deathFlash = document.getElementById("deathFlash");
 
+// ========================================
 // GAME SETTINGS
+// ========================================
 
 const WORLD_WIDTH = 480;
 const PLATFORM_GAP = 100;
@@ -182,13 +300,20 @@ const GRAVITY = 1500;
 const JUMP_POWER = 720;
 const MOVE_SPEED = 340;
 
-const LAVA_STEP_SECONDS = 2;
+const MAX_LIVES = 3;
 
-// TEMPORARY CAMERA TEST
+// Lava is twice as fast as before.
 
-const CAMERA_TEST_MODE = true;
+const LAVA_STEP_SECONDS = 1;
 
+// Jump responsiveness.
+
+const JUMP_BUFFER_TIME = 0.15;
+const COYOTE_TIME = 0.10;
+
+// ========================================
 // GAME VARIABLES
+// ========================================
 
 let viewHeight = 720;
 let scale = 1;
@@ -204,7 +329,11 @@ let lavaTimer = 0;
 let checkpoint = 0;
 let highestLevel = 0;
 let deaths = 0;
+let lives = MAX_LIVES;
+
 let lastTime = 0;
+let jumpBuffer = 0;
+let coyoteTimer = COYOTE_TIME;
 
 const keys = {
   left: false,
@@ -222,19 +351,22 @@ const player = {
 
 const platforms = [];
 
-// EXACT CAMERA LOCK
+// ========================================
+// CAMERA
+// ========================================
 
 function updateCamera() {
 
-  const playerCenterY =
-    player.y + player.h / 2;
-
   cameraY =
-    playerCenterY - viewHeight / 2;
+    player.y +
+    player.h / 2 -
+    viewHeight / 2;
 
 }
 
+// ========================================
 // SCREEN RESIZING
+// ========================================
 
 function resize() {
 
@@ -276,7 +408,9 @@ window.addEventListener("resize", resize);
 
 resize();
 
+// ========================================
 // BUILD TOWER
+// ========================================
 
 function buildTower() {
 
@@ -306,7 +440,92 @@ function buildTower() {
 
 buildTower();
 
+// ========================================
+// TOWER METER
+// ========================================
+
+const METER_BOTTOM = 220;
+
+const METER_TOP =
+  -(PLATFORM_COUNT - 1) * PLATFORM_GAP;
+
+function meterPosition(worldY) {
+
+  const percent =
+    (METER_BOTTOM - worldY) /
+    (METER_BOTTOM - METER_TOP) * 100;
+
+  return Math.max(
+    0,
+    Math.min(100, percent)
+  );
+
+}
+
+function buildMeter() {
+
+  document.querySelectorAll(".checkpointMarker")
+    .forEach(marker => marker.remove());
+
+  for (let i = 0; i < platforms.length; i++) {
+
+    if (!platforms[i].checkpoint) continue;
+
+    const marker = document.createElement("div");
+
+    marker.className = "checkpointMarker";
+
+    marker.style.bottom =
+      meterPosition(platforms[i].y) + "%";
+
+    meterTrack.appendChild(marker);
+
+  }
+
+}
+
+buildMeter();
+
+function updateMeter() {
+
+  const playerFeet =
+    player.y + player.h;
+
+  const playerPercent =
+    meterPosition(playerFeet);
+
+  const lavaPercent =
+    meterPosition(lavaY);
+
+  playerMarker.style.bottom =
+    playerPercent + "%";
+
+  playerMarker.textContent = character;
+
+  lavaMeter.style.height =
+    lavaPercent + "%";
+
+  const distance =
+    Math.max(0, lavaY - playerFeet);
+
+  const levelsAway =
+    distance / PLATFORM_GAP;
+
+  lavaDistance.textContent =
+    "Lava: " +
+    levelsAway.toFixed(1) +
+    " levels below";
+
+  lavaDistance.style.color =
+    levelsAway < 1.5
+      ? "#ff6666"
+      : "#ffffff";
+
+}
+
+// ========================================
 // CHARACTER SELECTION
+// ========================================
 
 document.querySelectorAll(".character")
   .forEach(button => {
@@ -322,28 +541,40 @@ document.querySelectorAll(".character")
 
       button.classList.add("selected");
 
+      updateMeter();
+
     });
 
   });
 
-// SCORE DISPLAY
+// ========================================
+// HUD AND LIVES
+// ========================================
 
 function updateHUD() {
 
   progress.textContent =
-    "Level: " + (highestLevel + 1) +
-    " / " + PLATFORM_COUNT +
-    " | Falls: " + deaths;
+    "Level: " +
+    (highestLevel + 1) +
+    " / " +
+    PLATFORM_COUNT;
+
+  livesDisplay.textContent =
+    "❤️".repeat(lives) +
+    "🖤".repeat(MAX_LIVES - lives);
 
 }
 
+// ========================================
 // START GAME
+// ========================================
 
 function startGame() {
 
   checkpoint = 0;
   highestLevel = 0;
   deaths = 0;
+  lives = MAX_LIVES;
 
   lavaY = 180;
   lavaTimer = 0;
@@ -353,8 +584,13 @@ function startGame() {
   player.vy = 0;
   player.grounded = true;
 
+  jumpBuffer = 0;
+  coyoteTimer = COYOTE_TIME;
+
   keys.left = false;
   keys.right = false;
+
+  deathFlash.style.opacity = "0";
 
   updateCamera();
 
@@ -363,27 +599,50 @@ function startGame() {
 
   playing = true;
 
+  document.activeElement.blur();
+
   updateHUD();
+  updateMeter();
 
 }
 
 document.getElementById("start")
   .addEventListener("click", startGame);
 
-// JUMPING
+// ========================================
+// RESPONSIVE JUMPING
+// ========================================
+
+function performJump() {
+
+  player.vy = -JUMP_POWER;
+  player.grounded = false;
+
+  jumpBuffer = 0;
+  coyoteTimer = 0;
+
+}
 
 function jump() {
 
-  if (playing && player.grounded) {
+  if (!playing) return;
 
-    player.vy = -JUMP_POWER;
-    player.grounded = false;
+  jumpBuffer = JUMP_BUFFER_TIME;
+
+  if (
+    player.grounded ||
+    coyoteTimer > 0
+  ) {
+
+    performJump();
 
   }
 
 }
 
+// ========================================
 // KEYBOARD CONTROLS
+// ========================================
 
 window.addEventListener("keydown", e => {
 
@@ -401,15 +660,19 @@ window.addEventListener("keydown", e => {
 
   }
 
-  if (e.code === "ArrowLeft" ||
-      e.code === "KeyA") {
+  if (
+    e.code === "ArrowLeft" ||
+    e.code === "KeyA"
+  ) {
 
     keys.left = true;
 
   }
 
-  if (e.code === "ArrowRight" ||
-      e.code === "KeyD") {
+  if (
+    e.code === "ArrowRight" ||
+    e.code === "KeyD"
+  ) {
 
     keys.right = true;
 
@@ -429,15 +692,19 @@ window.addEventListener("keydown", e => {
 
 window.addEventListener("keyup", e => {
 
-  if (e.code === "ArrowLeft" ||
-      e.code === "KeyA") {
+  if (
+    e.code === "ArrowLeft" ||
+    e.code === "KeyA"
+  ) {
 
     keys.left = false;
 
   }
 
-  if (e.code === "ArrowRight" ||
-      e.code === "KeyD") {
+  if (
+    e.code === "ArrowRight" ||
+    e.code === "KeyD"
+  ) {
 
     keys.right = false;
 
@@ -449,14 +716,18 @@ window.addEventListener("blur", () => {
 
   keys.left = false;
   keys.right = false;
+  jumpBuffer = 0;
 
 });
 
+// ========================================
 // MOBILE CONTROLS
+// ========================================
 
 function bindControl(id, direction) {
 
-  const button = document.getElementById(id);
+  const button =
+    document.getElementById(id);
 
   button.addEventListener("pointerdown", e => {
 
@@ -496,32 +767,99 @@ document.getElementById("jump")
 
   });
 
+// ========================================
+// LOSE A LIFE
+// ========================================
+
+function loseLife() {
+
+  if (!playing) return;
+
+  lives--;
+  deaths++;
+
+  updateHUD();
+
+  deathFlash.style.opacity = "0.45";
+
+  setTimeout(() => {
+
+    deathFlash.style.opacity = "0";
+
+  }, 120);
+
+  if (lives <= 0) {
+
+    gameOver();
+
+    return;
+
+  }
+
+  respawn();
+
+}
+
+// ========================================
 // RESPAWN AT CHECKPOINT
+// ========================================
 
 function respawn() {
-
-  deaths++;
 
   const p = platforms[checkpoint];
 
   player.x =
     p.x + p.w / 2 - player.w / 2;
 
-  player.y = p.y - player.h;
+  player.y =
+    p.y - player.h;
 
   player.vy = 0;
   player.grounded = true;
 
+  jumpBuffer = 0;
+  coyoteTimer = COYOTE_TIME;
+
   lavaY = p.y + 220;
   lavaTimer = 0;
 
-  updateCamera();
+  keys.left = false;
+  keys.right = false;
 
+  updateCamera();
   updateHUD();
+  updateMeter();
 
 }
 
+// ========================================
+// GAME OVER
+// ========================================
+
+function gameOver() {
+
+  playing = false;
+
+  controls.style.display = "none";
+  menu.style.display = "flex";
+
+  document.getElementById("title")
+    .textContent = "🔥 GAME OVER 🔥";
+
+  document.getElementById("message")
+    .textContent =
+      "You ran out of lives! You reached level " +
+      (highestLevel + 1) +
+      " of 32. Try again!";
+
+  document.getElementById("start")
+    .textContent = "TRY AGAIN";
+
+}
+
+// ========================================
 // WIN GAME
+// ========================================
 
 function winGame() {
 
@@ -536,18 +874,35 @@ function winGame() {
   document.getElementById("message")
     .textContent =
       "You reached all 32 levels with " +
-      deaths + " falls!";
+      lives +
+      " lives remaining!";
 
   document.getElementById("start")
     .textContent = "PLAY AGAIN";
 
 }
 
+// ========================================
 // GAME PHYSICS
+// ========================================
 
 function update(dt) {
 
   if (!playing) return;
+
+  jumpBuffer =
+    Math.max(0, jumpBuffer - dt);
+
+  if (player.grounded) {
+
+    coyoteTimer = COYOTE_TIME;
+
+  } else {
+
+    coyoteTimer =
+      Math.max(0, coyoteTimer - dt);
+
+  }
 
   if (keys.left) {
 
@@ -569,9 +924,11 @@ function update(dt) {
     )
   );
 
-  const oldBottom = player.y + player.h;
+  const oldBottom =
+    player.y + player.h;
 
   player.vy += GRAVITY * dt;
+
   player.y += player.vy * dt;
 
   player.grounded = false;
@@ -599,15 +956,19 @@ function update(dt) {
       if (overlap && landed) {
 
         player.y = p.y - player.h;
+
         player.vy = 0;
         player.grounded = true;
 
-        highestLevel = Math.max(
-          highestLevel,
-          i
-        );
+        coyoteTimer = COYOTE_TIME;
 
-        if (p.checkpoint && i > checkpoint) {
+        highestLevel =
+          Math.max(highestLevel, i);
+
+        if (
+          p.checkpoint &&
+          i > checkpoint
+        ) {
 
           checkpoint = i;
 
@@ -623,6 +984,15 @@ function update(dt) {
 
         }
 
+        // Jump immediately if Space was
+        // pressed shortly before landing.
+
+        if (jumpBuffer > 0) {
+
+          performJump();
+
+        }
+
         break;
 
       }
@@ -631,7 +1001,7 @@ function update(dt) {
 
   }
 
-  // ORIGINAL LAVA SPEED
+  // DOUBLE-SPEED LAVA
 
   lavaTimer += dt;
 
@@ -643,29 +1013,29 @@ function update(dt) {
 
   }
 
-  // LAVA DAMAGE DISABLED DURING CAMERA TEST
+  // LAVA DAMAGE
 
-  if (!CAMERA_TEST_MODE) {
+  if (player.y + player.h >= lavaY) {
 
-    if (player.y + player.h >= lavaY) {
+    loseLife();
 
-      respawn();
-
-    }
+    return;
 
   }
 
-  // PREVENT FALLING FOREVER BELOW TOWER
+  // FALLING BELOW THE TOWER
 
   if (player.y > 600) {
 
-    respawn();
+    loseLife();
 
   }
 
 }
 
-// DRAW SCROLLING BACKGROUND
+// ========================================
+// SCROLLING BACKGROUND
+// ========================================
 
 function drawBackground() {
 
@@ -681,8 +1051,6 @@ function drawBackground() {
   ctx.fillRect(
     0, 0, WORLD_WIDTH, viewHeight
   );
-
-  // WORLD-ANCHORED HORIZONTAL MARKINGS
 
   const firstLine =
     Math.floor(cameraY / 100) * 100;
@@ -705,7 +1073,6 @@ function drawBackground() {
     );
 
     ctx.fillStyle = "#254f80";
-
     ctx.font = "bold 12px Arial";
     ctx.textAlign = "center";
 
@@ -719,15 +1086,19 @@ function drawBackground() {
 
 }
 
+// ========================================
 // DRAW LAVA
+// ========================================
 
 function drawLava() {
 
-  const lavaScreenY = lavaY - cameraY;
+  const lavaScreenY =
+    lavaY - cameraY;
 
   if (lavaScreenY >= viewHeight) return;
 
-  const top = Math.max(0, lavaScreenY);
+  const top =
+    Math.max(0, lavaScreenY);
 
   const lavaGradient =
     ctx.createLinearGradient(
@@ -737,14 +1108,6 @@ function drawLava() {
   lavaGradient.addColorStop(0, "#ffff00");
   lavaGradient.addColorStop(0.15, "#ff8500");
   lavaGradient.addColorStop(1, "#e52500");
-
-  ctx.save();
-
-  // TRANSPARENT DURING TEST SO PLATFORMS
-  // REMAIN VISIBLE
-
-  ctx.globalAlpha =
-    CAMERA_TEST_MODE ? 0.45 : 1;
 
   ctx.fillStyle = lavaGradient;
 
@@ -761,23 +1124,21 @@ function drawLava() {
     0, top, WORLD_WIDTH, 5
   );
 
-  ctx.restore();
-
   ctx.font = "bold 18px Arial";
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
 
   ctx.fillText(
-    CAMERA_TEST_MODE
-      ? "🔥 LAVA - TEST MODE 🔥"
-      : "🔥 LAVA 🔥",
+    "🔥 LAVA 🔥",
     WORLD_WIDTH / 2,
     top + 30
   );
 
 }
 
-// DRAW SCROLLING TOWER WALLS
+// ========================================
+// SCROLLING TOWER WALLS
+// ========================================
 
 function drawWalls() {
 
@@ -822,49 +1183,75 @@ function drawWalls() {
 
 }
 
+// ========================================
 // DRAW PLATFORMS
+// ========================================
 
 function drawPlatforms() {
 
-  for (let i = 0; i < platforms.length; i++) {
+  for (
+    let i = 0;
+    i < platforms.length;
+    i++
+  ) {
 
     const p = platforms[i];
 
-    const y = p.y - cameraY;
+    const y =
+      p.y - cameraY;
 
-    if (y < -30 || y > viewHeight + 30) {
+    if (
+      y < -30 ||
+      y > viewHeight + 30
+    ) {
 
       continue;
 
     }
 
     ctx.fillStyle =
-      p.checkpoint ? "#087b43" : "#ad7619";
+      p.checkpoint
+        ? "#087b43"
+        : "#ad7619";
 
     ctx.fillRect(
-      p.x, y + 5, p.w, p.h
+      p.x,
+      y + 5,
+      p.w,
+      p.h
     );
 
     ctx.fillStyle =
-      p.checkpoint ? "#39ed88" : "#ffe05e";
+      p.checkpoint
+        ? "#39ed88"
+        : "#ffe05e";
 
     ctx.fillRect(
-      p.x, y, p.w, p.h
+      p.x,
+      y,
+      p.w,
+      p.h
     );
 
     ctx.fillStyle = "#ffffff88";
 
     ctx.fillRect(
-      p.x, y, p.w, 4
+      p.x,
+      y,
+      p.w,
+      4
     );
 
     ctx.fillStyle = "#17233c";
 
     ctx.font = "bold 12px Arial";
+
     ctx.textAlign = "center";
 
     ctx.fillText(
-      p.checkpoint ? "CHECKPOINT" : i + 1,
+      p.checkpoint
+        ? "CHECKPOINT"
+        : i + 1,
       p.x + p.w / 2,
       y + 13
     );
@@ -873,12 +1260,16 @@ function drawPlatforms() {
 
 }
 
+// ========================================
 // DRAW PLAYER
+// ========================================
 
 function drawPlayer() {
 
   const screenY =
-    player.y + player.h - cameraY;
+    player.y +
+    player.h -
+    cameraY;
 
   ctx.font = "40px Arial";
 
@@ -895,76 +1286,40 @@ function drawPlayer() {
 
 }
 
-// CAMERA DIAGNOSTICS
-
-function updateDiagnostic() {
-
-  if (!CAMERA_TEST_MODE) {
-
-    diagnostic.textContent = "";
-
-    return;
-
-  }
-
-  let direction = "Standing";
-
-  if (player.vy < -1) {
-
-    direction = "Moving UP";
-
-  } else if (player.vy > 1) {
-
-    direction = "Moving DOWN";
-
-  }
-
-  diagnostic.textContent =
-    "Camera Test | " + direction +
-    " | Height: " +
-    Math.round(-player.y - player.h);
-
-}
-
+// ========================================
 // DRAW GAME
+// ========================================
 
 function draw() {
 
   ctx.save();
 
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(
+    1, 0, 0, 1, 0, 0
+  );
 
   ctx.fillStyle = "#101735";
 
   ctx.fillRect(
-    0, 0, canvas.width, canvas.height
+    0,
+    0,
+    canvas.width,
+    canvas.height
   );
 
   ctx.restore();
 
   drawBackground();
-
-  if (CAMERA_TEST_MODE) {
-
-    drawLava();
-    drawWalls();
-    drawPlatforms();
-
-  } else {
-
-    drawWalls();
-    drawPlatforms();
-    drawLava();
-
-  }
-
+  drawWalls();
+  drawPlatforms();
+  drawLava();
   drawPlayer();
-
-  updateDiagnostic();
 
 }
 
+// ========================================
 // GAME LOOP
+// ========================================
 
 function frame(time) {
 
@@ -977,23 +1332,24 @@ function frame(time) {
 
   lastTime = time;
 
-  // UPDATE CHARACTER POSITION FIRST
-
   update(dt);
 
-  // LOCK CAMERA TO ACTUAL CHARACTER POSITION
+  // Camera follows the character
+  // immediately in both directions.
 
   updateCamera();
 
-  // DRAW ENTIRE WORLD USING UPDATED CAMERA
-
   draw();
+
+  updateMeter();
 
   requestAnimationFrame(frame);
 
 }
 
 updateCamera();
+updateHUD();
+updateMeter();
 
 requestAnimationFrame(frame);
 
