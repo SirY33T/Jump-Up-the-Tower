@@ -663,6 +663,7 @@ const deathFlash = document.getElementById("deathFlash");
 const clock = document.getElementById("runClock");
 const trophy = document.getElementById("victoryTrophy");
 const finishTime = document.getElementById("finishTime");
+
 const recordAnnouncement =
   document.getElementById("recordAnnouncement");
 
@@ -744,6 +745,11 @@ let cameraY = 0;
 let lavaY = 180;
 let lavaTimer = 0;
 
+// Lava is paused at the beginning
+// and after every checkpoint respawn.
+
+let lavaActive = false;
+
 let runStart = null;
 let runFinish = 0;
 
@@ -763,6 +769,12 @@ const keys = {
   left: false,
   right: false
 };
+
+// Prevent held keyboard keys from
+// automatically restarting the lava
+// immediately after a death.
+
+const heldKeys = new Set();
 
 const player = {
   x: 220,
@@ -879,8 +891,6 @@ function loadRecords() {
       }
 
     } else {
-
-      // Preserve existing records under Medium.
 
       const previous = JSON.parse(
         localStorage.getItem(OLD_RECORD_KEY) || "[]"
@@ -1093,18 +1103,34 @@ document.querySelectorAll(".difficulty")
 selectDifficulty("medium");
 
 // ========================================
-// START TIMER AND LAVA
+// START TIMER AND RESUME LAVA
 // ========================================
 
 function beginRun() {
 
-  if (!playing || runStart !== null) return;
+  if (!playing) return;
 
-  runStart = performance.now();
+  // The stopwatch starts only once
+  // per complete game.
 
-  lavaTimer = 0;
+  if (runStart === null) {
 
-  prepareAudio();
+    runStart = performance.now();
+
+    prepareAudio();
+
+  }
+
+  // The lava starts again whenever
+  // the player moves after a respawn.
+
+  if (!lavaActive) {
+
+    lavaActive = true;
+
+    lavaTimer = 0;
+
+  }
 
 }
 
@@ -1282,7 +1308,10 @@ function updateMeter() {
   const levelsAway =
     distance / PLATFORM_GAP;
 
-  if (playing && runStart === null) {
+  // Display waiting status at the start
+  // and after every checkpoint respawn.
+
+  if (playing && !lavaActive) {
 
     lavaDistance.textContent =
       "Lava waiting...";
@@ -1837,6 +1866,10 @@ function startGame() {
   lavaY = 180;
   lavaTimer = 0;
 
+  // Wait for the player's first movement.
+
+  lavaActive = false;
+
   runStart = null;
   runFinish = 0;
 
@@ -1850,6 +1883,8 @@ function startGame() {
 
   keys.left = false;
   keys.right = false;
+
+  heldKeys.clear();
 
   deathFlash.style.opacity = "0";
 
@@ -1928,7 +1963,7 @@ window.addEventListener("keydown", e => {
 
   if (!playing) return;
 
-  if ([
+  const movementKeys = [
     "ArrowLeft",
     "ArrowRight",
     "ArrowUp",
@@ -1936,11 +1971,18 @@ window.addEventListener("keydown", e => {
     "KeyA",
     "KeyD",
     "KeyW"
-  ].includes(e.code)) {
+  ];
 
-    e.preventDefault();
+  if (!movementKeys.includes(e.code)) return;
 
-  }
+  e.preventDefault();
+
+  // Ignore keys that are still being held
+  // after a checkpoint respawn.
+
+  if (e.repeat || heldKeys.has(e.code)) return;
+
+  heldKeys.add(e.code);
 
   if (
     e.code === "ArrowLeft" ||
@@ -1964,7 +2006,7 @@ window.addEventListener("keydown", e => {
 
   }
 
-  if (!e.repeat && [
+  if ([
     "Space",
     "ArrowUp",
     "KeyW"
@@ -1977,6 +2019,8 @@ window.addEventListener("keydown", e => {
 });
 
 window.addEventListener("keyup", e => {
+
+  heldKeys.delete(e.code);
 
   if (
     e.code === "ArrowLeft" ||
@@ -2003,6 +2047,8 @@ window.addEventListener("blur", () => {
   keys.left = false;
   keys.right = false;
   jumpBuffer = 0;
+
+  heldKeys.clear();
 
 });
 
@@ -2082,6 +2128,10 @@ function loseLife() {
   lives--;
   deaths++;
 
+  // Stop the lava immediately.
+
+  lavaActive = false;
+
   updateHUD();
 
   deathFlash.style.opacity = ".45";
@@ -2126,12 +2176,24 @@ function respawn() {
 
   coyoteTimer = COYOTE_TIME;
 
+  // Reset the lava below the checkpoint.
+
   lavaY = p.y + 220;
 
   lavaTimer = 0;
 
+  // NEW: Keep the lava completely paused
+  // until the player moves or jumps again.
+
+  lavaActive = false;
+
+  // Clear movement from before the death.
+
   keys.left = false;
   keys.right = false;
+
+  // Do not reset the stopwatch.
+  // The full completion time still counts.
 
   updateCamera();
   updateHUD();
@@ -2151,6 +2213,8 @@ function gameOver() {
       : performance.now() - runStart;
 
   playing = false;
+
+  lavaActive = false;
 
   controls.style.display = "none";
 
@@ -2197,6 +2261,8 @@ function winGame() {
       : performance.now() - runStart;
 
   playing = false;
+
+  lavaActive = false;
 
   const mode =
     activeDifficulty;
@@ -2396,10 +2462,15 @@ function update(dt) {
 
   }
 
-  // LAVA WAITS UNTIL FIRST MOVEMENT.
-  // SPEED DEPENDS ON SELECTED DIFFICULTY.
+  // ======================================
+  // LAVA MOVEMENT
+  //
+  // Lava only moves when lavaActive is true.
+  // It pauses at the beginning of the game
+  // and after every checkpoint respawn.
+  // ======================================
 
-  if (runStart !== null) {
+  if (lavaActive) {
 
     lavaTimer += dt;
 
@@ -2541,8 +2612,7 @@ function drawLava() {
     "#e52500"
   );
 
-  ctx.fillStyle =
-    lavaGradient;
+  ctx.fillStyle = lavaGradient;
 
   ctx.fillRect(
     0,
@@ -2588,10 +2658,7 @@ function drawWalls() {
     "#6543a5";
 
   ctx.fillRect(
-    0,
-    0,
-    12,
-    viewHeight
+    0, 0, 12, viewHeight
   );
 
   ctx.fillRect(
@@ -2617,10 +2684,7 @@ function drawWalls() {
       "#bba0ff";
 
     ctx.fillRect(
-      0,
-      screenY,
-      12,
-      3
+      0, screenY, 12, 3
     );
 
     ctx.fillRect(
