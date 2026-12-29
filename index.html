@@ -5,9 +5,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Jump Up the Tower!</title>
-
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -41,6 +42,30 @@ canvas {
   font-size: 26px;
   margin-top: 8px;
   letter-spacing: 3px;
+}
+
+#runClock {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  margin-top: 8px;
+}
+
+#records {
+  position: fixed;
+  right: 58px;
+  top: 64px;
+  background: #101735dd;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  pointer-events: none;
+  text-align: left;
+}
+
+#records div {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 #meter {
@@ -135,6 +160,8 @@ canvas {
   border-radius: 20px;
   background: #252d68;
   text-align: center;
+  max-height: 95dvh;
+  overflow-y: auto;
 }
 
 button {
@@ -187,38 +214,64 @@ button {
   z-index: 6;
 }
 
-#victoryEffects {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 20;
-  pointer-events: none;
+#victoryTrophy {
+  display: none;
+  font-size: 100px;
+  line-height: 1;
+  filter: drop-shadow(0 0 18px gold);
 }
 
 #menu.victory .panel {
-  border-color: #ffd700;
-  box-shadow: 0 0 35px #ffd70088;
+  border-color: gold;
+  box-shadow: 0 0 40px #ffd70088;
 }
 
 #menu.victory #title {
   color: #ffe05e;
 }
 
-#victoryTrophy {
-  display: none;
-  font-size: 76px;
-}
-
 #menu.victory #victoryTrophy {
-  display: block;
-  animation: trophyBounce .65s ease-out;
+  animation: trophyBounce 1s ease-out;
 }
 
 @keyframes trophyBounce {
-  0% { transform: scale(.2); }
-  70% { transform: scale(1.2); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(.1) rotate(-20deg);
+  }
+  65% {
+    transform: scale(1.2) rotate(10deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+#recordAnnouncement {
+  display: none;
+  color: #ffe05e;
+  font-size: 28px;
+  font-weight: bold;
+  margin: 12px 0;
+  text-shadow: 0 0 15px orange;
+}
+
+#finishTime {
+  display: none;
+  font-size: 36px;
+  font-weight: bold;
+  color: #75e7ff;
+  font-variant-numeric: tabular-nums;
+  margin: 12px 0;
+}
+
+#celebration {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+  z-index: 100;
+  display: none;
 }
 
 @media (max-width: 600px) {
@@ -234,6 +287,25 @@ button {
   #lives {
     font-size: 22px;
   }
+
+  #records {
+    right: 36px;
+    top: 58px;
+    font-size: 10px;
+    padding: 5px;
+  }
+
+  #runClock {
+    font-size: 16px;
+  }
+
+  #victoryTrophy {
+    font-size: 65px;
+  }
+
+  #finishTime {
+    font-size: 28px;
+  }
 }
 </style>
 </head>
@@ -248,11 +320,17 @@ button {
   <div>
     <div>🏰 Jump Up the Tower!</div>
     <div id="lives">❤️❤️❤️</div>
+    <div id="runClock">00:00.00</div>
   </div>
 
   <div id="progress">
     Level: 1 / 32
   </div>
+</div>
+
+<div id="records">
+  <strong>Top 3 Fastest Wins</strong>
+  <div id="recordRows"></div>
 </div>
 
 <div id="meter">
@@ -270,26 +348,37 @@ button {
 <div id="menu">
   <div class="panel">
 
-    <div id="victoryTrophy" aria-hidden="true">🏆</div>
+    <div id="victoryTrophy">🏆</div>
 
     <h1 id="title">Jump Up the Tower!</h1>
+
+    <div id="recordAnnouncement">
+      👑 NEW RECORD!
+    </div>
+
+    <div id="finishTime"></div>
 
     <p id="message">
       Climb all 32 levels and escape the rising lava!
       You have three lives. Green platforms are checkpoints.
+      The lava starts when you first move or jump.
     </p>
 
-    <button class="character selected" data-icon="🧒">
-      🧒 Kid
-    </button>
+    <div id="characterSelection">
 
-    <button class="character" data-icon="🤖">
-      🤖 Robot
-    </button>
+      <button class="character selected" data-icon="🧒">
+        🧒 Kid
+      </button>
 
-    <button class="character" data-icon="🐱">
-      🐱 Cat
-    </button>
+      <button class="character" data-icon="🤖">
+        🤖 Robot
+      </button>
+
+      <button class="character" data-icon="🐱">
+        🐱 Cat
+      </button>
+
+    </div>
 
     <p>Move: A/D or Left/Right arrows</p>
     <p>Jump: Space, W or Up arrow</p>
@@ -308,10 +397,14 @@ button {
   <button id="jump">JUMP</button>
 </div>
 
-<canvas id="victoryEffects" aria-hidden="true"></canvas>
+<canvas id="celebration"></canvas>
 
 <script>
 "use strict";
+
+// ========================================
+// GAME ELEMENTS
+// ========================================
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -325,6 +418,14 @@ const playerMarker = document.getElementById("playerMarker");
 const meterTrack = document.getElementById("meterTrack");
 const lavaDistance = document.getElementById("lavaDistance");
 const deathFlash = document.getElementById("deathFlash");
+
+const clock = document.getElementById("runClock");
+const trophy = document.getElementById("victoryTrophy");
+const finishTime = document.getElementById("finishTime");
+const recordAnnouncement = document.getElementById("recordAnnouncement");
+
+const fx = document.getElementById("celebration");
+const fxCtx = fx.getContext("2d");
 
 // ========================================
 // GAME SETTINGS
@@ -344,8 +445,6 @@ const MAX_LIVES = 3;
 
 const LAVA_STEP_SECONDS = 1.25;
 
-// Responsive jumping.
-
 const JUMP_BUFFER_TIME = 0.15;
 const COYOTE_TIME = 0.10;
 
@@ -364,6 +463,12 @@ let cameraY = 0;
 let lavaY = 180;
 let lavaTimer = 0;
 
+let runStart = null;
+let runFinish = 0;
+
+let audio = null;
+let celebrationId = 0;
+
 let checkpoint = 0;
 let highestLevel = 0;
 let deaths = 0;
@@ -372,9 +477,6 @@ let lives = MAX_LIVES;
 let lastTime = 0;
 let jumpBuffer = 0;
 let coyoteTimer = COYOTE_TIME;
-
-let victoryFrame = 0;
-let victoryAudio;
 
 const keys = {
   left: false,
@@ -391,6 +493,113 @@ const player = {
 };
 
 const platforms = [];
+
+// ========================================
+// SAVED TOP THREE RECORDS
+// ========================================
+
+let records = [];
+
+try {
+
+  const saved = JSON.parse(
+    localStorage.getItem("tower-fastest-v1") || "[]"
+  );
+
+  if (Array.isArray(saved)) {
+
+    records = saved
+      .filter(n => Number.isFinite(n) && n > 0)
+      .sort((a, b) => a - b)
+      .slice(0, 3);
+
+  }
+
+} catch (error) {
+  records = [];
+}
+
+function formatTime(ms) {
+
+  const total = Math.floor(
+    Math.max(0, ms) / 10
+  );
+
+  const minutes = Math.floor(total / 6000);
+  const seconds = Math.floor(total / 100) % 60;
+  const hundredths = total % 100;
+
+  return (
+    String(minutes).padStart(2, "0") +
+    ":" +
+    String(seconds).padStart(2, "0") +
+    "." +
+    String(hundredths).padStart(2, "0")
+  );
+
+}
+
+function showRecords() {
+
+  const rows =
+    document.getElementById("recordRows");
+
+  rows.replaceChildren();
+
+  const medals = ["🥇", "🥈", "🥉"];
+
+  medals.forEach((medal, i) => {
+
+    const row = document.createElement("div");
+
+    row.textContent =
+      medal + " " +
+      (
+        records[i] === undefined
+          ? "--:--.--"
+          : formatTime(records[i])
+      );
+
+    if (i === 0) {
+      row.style.color = "#ffe05e";
+    }
+
+    rows.appendChild(row);
+
+  });
+
+}
+
+showRecords();
+
+// ========================================
+// START TIMER AND LAVA ON FIRST MOVEMENT
+// ========================================
+
+function beginRun() {
+
+  if (!playing || runStart !== null) return;
+
+  runStart = performance.now();
+
+  lavaTimer = 0;
+
+  prepareAudio();
+
+}
+
+function updateClock() {
+
+  const elapsed =
+    runStart === null
+      ? 0
+      : playing
+        ? performance.now() - runStart
+        : runFinish;
+
+  clock.textContent = formatTime(elapsed);
+
+}
 
 // ========================================
 // CAMERA
@@ -532,19 +741,13 @@ function updateMeter() {
   const playerFeet =
     player.y + player.h;
 
-  const playerPercent =
-    meterPosition(playerFeet);
-
-  const lavaPercent =
-    meterPosition(lavaY);
-
   playerMarker.style.bottom =
-    playerPercent + "%";
+    meterPosition(playerFeet) + "%";
 
   playerMarker.textContent = character;
 
   lavaMeter.style.height =
-    lavaPercent + "%";
+    meterPosition(lavaY) + "%";
 
   const distance =
     Math.max(0, lavaY - playerFeet);
@@ -552,15 +755,24 @@ function updateMeter() {
   const levelsAway =
     distance / PLATFORM_GAP;
 
-  lavaDistance.textContent =
-    "Lava: " +
-    levelsAway.toFixed(1) +
-    " levels below";
+  if (playing && runStart === null) {
 
-  lavaDistance.style.color =
-    levelsAway < 1.5
-      ? "#ff6666"
-      : "#ffffff";
+    lavaDistance.textContent = "Lava waiting...";
+    lavaDistance.style.color = "#39ed88";
+
+  } else {
+
+    lavaDistance.textContent =
+      "Lava: " +
+      levelsAway.toFixed(1) +
+      " levels below";
+
+    lavaDistance.style.color =
+      levelsAway < 1.5
+        ? "#ff6666"
+        : "#ffffff";
+
+  }
 
 }
 
@@ -577,7 +789,9 @@ document.querySelectorAll(".character")
 
       document.querySelectorAll(".character")
         .forEach(b => {
+
           b.classList.remove("selected");
+
         });
 
       button.classList.add("selected");
@@ -607,157 +821,209 @@ function updateHUD() {
 }
 
 // ========================================
-// VICTORY AUDIO
+// AUDIO INITIALIZATION
 // ========================================
 
-function prepareVictoryAudio() {
+function prepareAudio() {
 
   try {
 
-    const Audio =
+    const AudioClass =
       window.AudioContext ||
       window.webkitAudioContext;
 
-    if (!Audio) return;
+    if (!AudioClass) return;
 
-    victoryAudio =
-      victoryAudio || new Audio();
+    if (!audio) {
 
-    if (victoryAudio.state === "suspended") {
-
-      victoryAudio.resume().catch(() => {});
+      audio = new AudioClass();
 
     }
 
-  } catch (_) {}
+    if (audio.state === "suspended") {
+
+      audio.resume().catch(() => {});
+
+    }
+
+  } catch (error) {
+
+    console.warn("Audio unavailable", error);
+
+  }
 
 }
+
+// ========================================
+// VICTORY MUSIC
+// ========================================
 
 function playVictorySound() {
 
-  try {
+  if (!audio) return;
 
-    if (
-      !victoryAudio ||
-      victoryAudio.state !== "running"
-    ) return;
+  function playNotes() {
 
-    const notes = [
-      523.25,
-      659.25,
-      783.99,
-      1046.5,
-      783.99,
-      1046.5
-    ];
+    try {
 
-    notes.forEach((frequency, i) => {
+      const notes = [
+        [523.25, 0.00, .20],
+        [659.25, 0.20, .20],
+        [783.99, 0.40, .20],
+        [1046.50, 0.60, .40],
+        [783.99, 1.05, .20],
+        [1046.50, 1.25, .65],
+        [659.25, 1.25, .65],
+        [523.25, 1.25, .65]
+      ];
 
-      const time =
-        victoryAudio.currentTime + i * .14;
+      const start = audio.currentTime + .03;
 
-      const oscillator =
-        victoryAudio.createOscillator();
+      notes.forEach(note => {
 
-      const gain =
-        victoryAudio.createGain();
+        const oscillator =
+          audio.createOscillator();
 
-      oscillator.type = "triangle";
+        const gain =
+          audio.createGain();
 
-      oscillator.frequency.value =
-        frequency;
+        const time = start + note[1];
+        const duration = note[2];
 
-      gain.gain.setValueAtTime(
-        .001, time
-      );
+        oscillator.type = "triangle";
 
-      gain.gain.exponentialRampToValueAtTime(
-        .12, time + .025
-      );
+        oscillator.frequency.value = note[0];
 
-      gain.gain.exponentialRampToValueAtTime(
-        .001, time + .25
-      );
+        gain.gain.setValueAtTime(
+          .0001,
+          time
+        );
 
-      oscillator.connect(gain);
+        gain.gain.exponentialRampToValueAtTime(
+          .15,
+          time + .025
+        );
 
-      gain.connect(
-        victoryAudio.destination
-      );
+        gain.gain.exponentialRampToValueAtTime(
+          .0001,
+          time + duration
+        );
 
-      oscillator.start(time);
-      oscillator.stop(time + .26);
+        oscillator.connect(gain);
+        gain.connect(audio.destination);
 
-    });
+        oscillator.start(time);
 
-  } catch (_) {}
+        oscillator.stop(
+          time + duration + .02
+        );
+
+      });
+
+    } catch (error) {
+
+      console.warn("Victory audio failed", error);
+
+    }
+
+  }
+
+  if (audio.state === "running") {
+
+    playNotes();
+
+  } else {
+
+    audio.resume()
+      .then(playNotes)
+      .catch(() => {});
+
+  }
 
 }
 
 // ========================================
-// VICTORY CELEBRATION
+// STOP OLD CELEBRATION
 // ========================================
 
-function stopVictory() {
+function stopCelebration() {
 
-  cancelAnimationFrame(victoryFrame);
+  celebrationId++;
+
+  fx.style.display = "none";
+
+  fxCtx.clearRect(
+    0,
+    0,
+    fx.width,
+    fx.height
+  );
+
+  trophy.style.display = "none";
+
+  finishTime.style.display = "none";
+
+  recordAnnouncement.style.display = "none";
 
   menu.classList.remove("victory");
 
-  const effects =
-    document.getElementById("victoryEffects");
-
-  effects.getContext("2d").clearRect(
-    0,
-    0,
-    effects.width,
-    effects.height
-  );
-
 }
 
-function celebrateVictory() {
+// ========================================
+// FIREWORKS AND CONFETTI
+// ========================================
 
-  stopVictory();
+function celebrate() {
+
+  trophy.style.display = "block";
 
   menu.classList.add("victory");
 
-  const effects =
-    document.getElementById("victoryEffects");
+  fx.style.display = "block";
 
-  const fx = effects.getContext("2d");
+  fx.width = window.innerWidth;
+  fx.height = window.innerHeight;
 
-  effects.width = innerWidth;
-  effects.height = innerHeight;
+  const id = ++celebrationId;
 
-  const colors = [
-    "#ffd700",
-    "#ff537d",
-    "#75e7ff",
-    "#39ed88",
-    "#ff9234",
-    "#bba0ff"
-  ];
+  const start = performance.now();
 
   const particles = [];
 
-  // Create colorful falling confetti.
+  let nextBurst = 0;
+  let last = start;
 
-  for (let i = 0; i < 180; i++) {
+  const colors = [
+    "#ff1744",
+    "#ffd700",
+    "#00e5ff",
+    "#76ff03",
+    "#ff9100",
+    "#e040fb",
+    "#ffffff"
+  ];
+
+  // Initial confetti burst.
+
+  for (let i = 0; i < 220; i++) {
 
     particles.push({
 
-      x: Math.random() * effects.width,
+      x: Math.random() * fx.width,
 
-      y: -Math.random() * effects.height,
+      y: -Math.random() * fx.height,
 
-      vx: (Math.random() - .5) * 3,
+      vx: (Math.random() - .5) * 120,
 
-      vy: 2 + Math.random() * 5,
+      vy: 60 + Math.random() * 180,
+
+      life: 8 + Math.random() * 3,
 
       color: colors[i % colors.length],
 
-      size: 4 + Math.random() * 7,
+      size: 5 + Math.random() * 7,
+
+      rotation: Math.random() * Math.PI * 2,
 
       confetti: true
 
@@ -765,70 +1031,107 @@ function celebrateVictory() {
 
   }
 
-  let start = performance.now();
-  let previous = start;
-  let burst = 0;
+  function firework() {
+
+    const x =
+      fx.width *
+      (.12 + Math.random() * .76);
+
+    const y =
+      fx.height *
+      (.12 + Math.random() * .55);
+
+    const color =
+      colors[Math.floor(Math.random() * colors.length)];
+
+    for (let i = 0; i < 75; i++) {
+
+      const angle =
+        Math.random() * Math.PI * 2;
+
+      const speed =
+        60 + Math.random() * 250;
+
+      particles.push({
+
+        x: x,
+        y: y,
+
+        vx: Math.cos(angle) * speed,
+
+        vy: Math.sin(angle) * speed,
+
+        life: 1.3 + Math.random() * 1.2,
+
+        color: color,
+
+        size: 2 + Math.random() * 3,
+
+        confetti: false
+
+      });
+
+    }
+
+  }
+
+  // Separate animation loop.
+  // Continues even after gameplay has stopped.
 
   function animate(now) {
+
+    if (id !== celebrationId) return;
 
     const elapsed = now - start;
 
     const dt = Math.min(
-      (now - previous) / 16.67,
-      3
+      (now - last) / 1000,
+      .05
     );
 
-    previous = now;
+    last = now;
 
-    fx.clearRect(
-      0,
-      0,
-      effects.width,
-      effects.height
-    );
+    const w = window.innerWidth;
+    const h = window.innerHeight;
 
-    // Launch multiple fireworks.
+    if (fx.width !== w || fx.height !== h) {
+
+      fx.width = w;
+      fx.height = h;
+
+    }
+
+    fxCtx.clearRect(0, 0, w, h);
 
     if (
-      elapsed < 4200 &&
-      elapsed >= burst * 650
+      elapsed < 7000 &&
+      elapsed >= nextBurst
     ) {
 
-      burst++;
+      nextBurst = elapsed + 350;
 
-      const x =
-        effects.width *
-        (.15 + Math.random() * .7);
+      firework();
 
-      const y =
-        effects.height *
-        (.12 + Math.random() * .5);
-
-      for (let i = 0; i < 48; i++) {
-
-        const angle =
-          i * Math.PI * 2 / 48;
-
-        const speed =
-          2 + Math.random() * 5;
+      for (let i = 0; i < 15; i++) {
 
         particles.push({
 
-          x: x,
-          y: y,
+          x: Math.random() * w,
+          y: -10,
 
-          vx: Math.cos(angle) * speed,
+          vx: (Math.random() - .5) * 100,
 
-          vy: Math.sin(angle) * speed,
+          vy: 70 + Math.random() * 130,
 
-          color:
-            colors[burst % colors.length],
+          life: 5,
 
-          size: 3,
+          color: colors[i % colors.length],
 
-          life: 1,
+          size: 6 + Math.random() * 5,
 
-          confetti: false
+          rotation: Math.random() * 6,
+
+          confetti: true
 
         });
 
@@ -836,57 +1139,62 @@ function celebrateVictory() {
 
     }
 
-    // Animate fireworks and confetti.
+    for (
+      let i = particles.length - 1;
+      i >= 0;
+      i--
+    ) {
 
-    for (const p of particles) {
+      const p = particles[i];
+
+      p.life -= dt;
+
+      if (p.life <= 0) {
+
+        particles.splice(i, 1);
+
+        continue;
+
+      }
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      if (!p.confetti) {
+      p.vy +=
+        (p.confetti ? 25 : 100) * dt;
 
-        p.vy += .06 * dt;
+      fxCtx.globalAlpha =
+        Math.min(1, p.life);
 
-        p.life -= .013 * dt;
-
-        if (p.life <= 0) continue;
-
-      }
-
-      fx.globalAlpha = p.confetti
-        ? Math.min(
-            1,
-            Math.max(
-              0,
-              (6500 - elapsed) / 1000
-            )
-          )
-        : Math.max(0, p.life);
-
-      fx.fillStyle = p.color;
+      fxCtx.fillStyle = p.color;
 
       if (p.confetti) {
 
-        fx.save();
+        p.rotation += dt * 4;
 
-        fx.translate(p.x, p.y);
+        fxCtx.save();
 
-        fx.rotate(p.y * .025);
+        fxCtx.translate(p.x, p.y);
 
-        fx.fillRect(
-          0,
-          0,
+        fxCtx.rotate(p.rotation);
+
+        fxCtx.fillRect(
+          -p.size / 2,
+          -p.size / 2,
           p.size,
-          p.size * .6
+          p.size * .65
         );
 
-        fx.restore();
+        fxCtx.restore();
 
       } else {
 
-        fx.beginPath();
+        fxCtx.shadowBlur = 8;
+        fxCtx.shadowColor = p.color;
 
-        fx.arc(
+        fxCtx.beginPath();
+
+        fxCtx.arc(
           p.x,
           p.y,
           p.size,
@@ -894,34 +1202,31 @@ function celebrateVictory() {
           Math.PI * 2
         );
 
-        fx.fill();
+        fxCtx.fill();
+
+        fxCtx.shadowBlur = 0;
 
       }
 
     }
 
-    fx.globalAlpha = 1;
+    fxCtx.globalAlpha = 1;
 
-    if (elapsed < 6500) {
+    if (elapsed < 12000) {
 
-      victoryFrame =
-        requestAnimationFrame(animate);
+      requestAnimationFrame(animate);
 
     } else {
 
-      fx.clearRect(
-        0,
-        0,
-        effects.width,
-        effects.height
-      );
+      fxCtx.clearRect(0, 0, w, h);
+
+      fx.style.display = "none";
 
     }
 
   }
 
-  victoryFrame =
-    requestAnimationFrame(animate);
+  requestAnimationFrame(animate);
 
   playVictorySound();
 
@@ -933,9 +1238,9 @@ function celebrateVictory() {
 
 function startGame() {
 
-  stopVictory();
+  stopCelebration();
 
-  prepareVictoryAudio();
+  prepareAudio();
 
   checkpoint = 0;
   highestLevel = 0;
@@ -944,6 +1249,9 @@ function startGame() {
 
   lavaY = 180;
   lavaTimer = 0;
+
+  runStart = null;
+  runFinish = 0;
 
   player.x = 220;
   player.y = -player.h;
@@ -969,6 +1277,7 @@ function startGame() {
 
   updateHUD();
   updateMeter();
+  updateClock();
 
 }
 
@@ -992,6 +1301,8 @@ function performJump() {
 function jump() {
 
   if (!playing) return;
+
+  beginRun();
 
   jumpBuffer = JUMP_BUFFER_TIME;
 
@@ -1026,12 +1337,16 @@ window.addEventListener("keydown", e => {
 
   }
 
+  if (!playing) return;
+
   if (
     e.code === "ArrowLeft" ||
     e.code === "KeyA"
   ) {
 
     keys.left = true;
+
+    beginRun();
 
   }
 
@@ -1041,6 +1356,8 @@ window.addEventListener("keydown", e => {
   ) {
 
     keys.right = true;
+
+    beginRun();
 
   }
 
@@ -1099,7 +1416,11 @@ function bindControl(id, direction) {
 
     e.preventDefault();
 
+    if (!playing) return;
+
     keys[direction] = true;
+
+    beginRun();
 
     button.setPointerCapture(e.pointerId);
 
@@ -1192,6 +1513,9 @@ function respawn() {
   keys.left = false;
   keys.right = false;
 
+  // The stopwatch continues running.
+  // It does not reset after losing a life.
+
   updateCamera();
   updateHUD();
   updateMeter();
@@ -1203,6 +1527,11 @@ function respawn() {
 // ========================================
 
 function gameOver() {
+
+  runFinish =
+    runStart === null
+      ? 0
+      : performance.now() - runStart;
 
   playing = false;
 
@@ -1221,15 +1550,64 @@ function gameOver() {
   document.getElementById("start")
     .textContent = "TRY AGAIN";
 
+  finishTime.textContent =
+    formatTime(runFinish);
+
+  finishTime.style.display = "block";
+
+  updateClock();
+
 }
 
 // ========================================
-// WIN GAME
+// WIN GAME AND SAVE RECORD
 // ========================================
 
 function winGame() {
 
+  if (!playing) return;
+
+  runFinish =
+    runStart === null
+      ? 0
+      : performance.now() - runStart;
+
   playing = false;
+
+  const newBest =
+    records.length === 0 ||
+    runFinish < records[0];
+
+  if (runFinish > 0) {
+
+    records = [
+      ...records,
+      runFinish
+    ]
+      .sort((a, b) => a - b)
+      .slice(0, 3);
+
+    try {
+
+      localStorage.setItem(
+        "tower-fastest-v1",
+        JSON.stringify(records)
+      );
+
+    } catch (error) {
+
+      console.warn(
+        "Unable to save local records",
+        error
+      );
+
+    }
+
+  }
+
+  showRecords();
+
+  updateClock();
 
   controls.style.display = "none";
   menu.style.display = "flex";
@@ -1243,10 +1621,20 @@ function winGame() {
       lives +
       " lives remaining!";
 
+  finishTime.textContent =
+    formatTime(runFinish);
+
+  finishTime.style.display = "block";
+
+  recordAnnouncement.style.display =
+    newBest ? "block" : "none";
+
   document.getElementById("start")
     .textContent = "PLAY AGAIN";
 
-  celebrateVictory();
+  // Launch the independent victory celebration.
+
+  celebrate();
 
 }
 
@@ -1344,6 +1732,8 @@ function update(dt) {
 
         updateHUD();
 
+        // Reaching platform 32 triggers victory.
+
         if (i === PLATFORM_COUNT - 1) {
 
           winGame();
@@ -1351,9 +1741,6 @@ function update(dt) {
           return;
 
         }
-
-        // Jump immediately if Space was
-        // pressed shortly before landing.
 
         if (jumpBuffer > 0) {
 
@@ -1369,15 +1756,19 @@ function update(dt) {
 
   }
 
-  // LAVA RISES EVERY 1.25 SECONDS
+  // LAVA WAITS UNTIL FIRST MOVEMENT
 
-  lavaTimer += dt;
+  if (runStart !== null) {
 
-  while (lavaTimer >= LAVA_STEP_SECONDS) {
+    lavaTimer += dt;
 
-    lavaTimer -= LAVA_STEP_SECONDS;
+    while (lavaTimer >= LAVA_STEP_SECONDS) {
 
-    lavaY -= PLATFORM_GAP;
+      lavaTimer -= LAVA_STEP_SECONDS;
+
+      lavaY -= PLATFORM_GAP;
+
+    }
 
   }
 
@@ -1441,7 +1832,9 @@ function drawBackground() {
     );
 
     ctx.fillStyle = "#254f80";
+
     ctx.font = "bold 12px Arial";
+
     ctx.textAlign = "center";
 
     ctx.fillText(
@@ -1702,8 +2095,7 @@ function frame(time) {
 
   update(dt);
 
-  // Camera follows the character
-  // immediately in both directions.
+  updateClock();
 
   updateCamera();
 
@@ -1718,6 +2110,7 @@ function frame(time) {
 updateCamera();
 updateHUD();
 updateMeter();
+updateClock();
 
 requestAnimationFrame(frame);
 
